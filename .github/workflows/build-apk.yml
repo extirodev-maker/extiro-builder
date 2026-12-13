@@ -6,8 +6,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      APP_NAME: "SmartCalc"
-      APP_PKG: "com.extiro.smartcalc"
+      APP_NAME: "Ad Rewards Pro"
+      APP_PKG: "com.extiro.app"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -22,6 +22,8 @@ jobs:
         run: |
           NAME=$(grep -m1 '^name:' pubspec.yaml | awk '{print $2}')
           flutter create . --platforms=android --project-name $NAME --org com.extiro
+          TR=$(git ls-files 'android/app/src/main/*MainActivity*' | head -1)
+          if [ -n "$TR" ]; then git ls-files --others --exclude-standard | grep -E 'MainActivity\.(kt|java)$' | xargs -r rm -f; fi
       - name: Apply app name, package and permissions
         run: |
           G=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
@@ -66,6 +68,35 @@ jobs:
           fi
           echo "--- final permissions ---"
           grep "uses-permission" $M || true
+      - name: Apply integrations
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          set_meta() {
+            perl -0pi -e "s{<meta-data[^>]*android:name=\"$1\"[^>]*?(/>|>\s*</meta-data>)}{}g" $M
+            perl -0pi -e "s|<activity|<meta-data android:name=\"$1\" android:value=\"$2\"/>\n        <activity|" $M
+          }
+          if [ -f .extiro/manifest_meta.txt ]; then
+            while IFS=$'\t' read -r N V; do
+              [ -n "$N" ] && set_meta "$N" "$V"
+            done < .extiro/manifest_meta.txt
+          fi
+          ADS=com.google.android.gms.ads.APPLICATION_ID
+          if grep -qE '^[[:space:]]+google_mobile_ads[[:space:]]*:' pubspec.yaml && ! grep -q "android:name=\"$ADS\"" $M; then
+            echo "WARNING: AdMob App ID missing, Google ki test ID laga rahe hain"
+            set_meta $ADS ca-app-pub-3940256099942544~3347511713
+          fi
+          echo "--- meta-data ---"; grep "meta-data" $M || true
+          # AGP 9 ka R8 release build me Room database ka constructor hata deta hai (AdMob/WorkManager crash)
+          printf '\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n' >> android/app/proguard-rules.pro
+          B0=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
+          if [ -n "$B0" ]; then sed -i -E 's/minSdk *= *flutter\.minSdkVersion/minSdk = 23/' $B0; fi
+          if [ -f android/app/google-services.json ]; then
+            S=$(ls android/settings.gradle.kts android/settings.gradle 2>/dev/null | head -1)
+            B=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
+            grep -q "com.google.gms.google-services" $S || sed -i '/org.jetbrains.kotlin.android/a\    id("com.google.gms.google-services") version "4.4.2" apply false' $S
+            grep -q "com.google.gms.google-services" $B || sed -i '/dev.flutter.flutter-gradle-plugin/a\    id("com.google.gms.google-services")' $B
+            sed -i -E 's/minSdk *= *flutter\.minSdkVersion/minSdk = 23/' $B
+          fi
       - run: flutter pub get
       - name: Launcher icon
         run: |
@@ -74,9 +105,63 @@ jobs:
             printf 'flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: ".extiro/logo.png"\n' > flutter_launcher_icons.yaml
             dart run flutter_launcher_icons
           fi
-      - run: flutter build apk --release --target-platform android-arm,android-arm64
+      - run: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
       - uses: actions/upload-artifact@v4
         with:
           name: app-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           compression-level: 0
+          retention-days: 2
+      - name: Package full source
+        if: always()
+        run: |
+          mkdir -p /tmp/src
+          rsync -a --exclude='/build' --exclude='/.dart_tool' --exclude='/.git' --exclude='/.github' --exclude='/.idea' --exclude='/.extiro' --exclude='/android/.gradle' --exclude='/android/local.properties' --exclude='*.iml' ./ /tmp/src/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-source
+          path: /tmp/src
+          include-hidden-files: true
+          retention-days: 2
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare screenshot script
+        run: |
+          cat > /tmp/shots.sh <<'EOS'
+          mkdir -p /tmp/shots
+          adb install -r build/app/outputs/flutter-apk/app-release.apk
+          adb shell monkey -p "$APP_PKG" -c android.intent.category.LAUNCHER 1
+          chk() { if adb shell pidof "$APP_PKG" | grep -q '[0-9]'; then return 0; fi; echo CRASHED > /tmp/shots/smoke.txt; adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|E/flutter|Unhandled Exception|Caused by" -A 20 | tail -80 >> /tmp/shots/smoke.txt; return 1; }
+          echo ALIVE > /tmp/shots/smoke.txt
+          sleep 14
+          chk || true
+          adb exec-out screencap -p > /tmp/shots/1.png
+          adb shell input swipe 540 1700 540 700 450
+          sleep 3
+          adb exec-out screencap -p > /tmp/shots/2.png
+          adb shell input tap 540 1300
+          sleep 3
+          adb exec-out screencap -p > /tmp/shots/3.png
+          if grep -q ALIVE /tmp/shots/smoke.txt; then chk || true; fi
+          EOS
+      - name: Screenshots
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash /tmp/shots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-shots
+          path: /tmp/shots
+          if-no-files-found: ignore
+          retention-days: 2

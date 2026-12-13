@@ -1,297 +1,241 @@
-import 'extiro_watermark.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-void main() {
-  runApp(ExtiroWatermark(child: const SmartCalcApp()));
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await MobileAds.instance.initialize();
+  } catch (e) {
+    debugPrint('AdMob initialization error: $e');
+  }
+  runApp(const AdRewardsApp());
 }
 
-class SmartCalcApp extends StatelessWidget {
-  const SmartCalcApp({super.key});
+class AdRewardsApp extends StatelessWidget {
+  const AdRewardsApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SmartCalc',
+      title: 'Ad Rewards Pro',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0F172A),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF6366F1),
-          secondary: Color(0xFFEC4899),
-          surface: Color(0xFF1E293B),
-        ),
-        textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
       ),
-      home: const CalculatorScreen(),
+      home: const HomeScreen(),
     );
   }
 }
 
-class CalculatorScreen extends StatefulWidget {
-  const CalculatorScreen({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
   @override
-  State<CalculatorScreen> createState() => _CalculatorScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _CalculatorScreenState extends State<CalculatorScreen> {
-  String _output = '0';
-  String _expression = '';
-  double _num1 = 0;
-  double _num2 = 0;
-  String _operand = '';
-  bool _isNewOp = false;
-  List<String> _history = [];
+class _HomeScreenState extends State<HomeScreen> {
+  BannerAd? _bannerAd;
+  bool _isBannerLoaded = false;
+
+  RewardedAd? _rewardedAd;
+  bool _isRewardedLoading = false;
+  int _rewardPoints = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _loadBannerAd();
+    _loadRewardedAd();
   }
 
-  _loadHistory() async {
-    final prefs = await SharedPreferences.getInstance();
+  void _loadBannerAd() {
+    _bannerAd = BannerAd(
+      adUnitId: ExtiroConfig.admobBannerId,
+      size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          setState(() {
+            _isBannerLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (ad, error) {
+          ad.dispose();
+          debugPrint('Banner ad failed to load: $error');
+        },
+      ),
+    )..load();
+  }
+
+  void _loadRewardedAd() {
     setState(() {
-      _history = prefs.getStringList('calc_history') ?? [];
+      _isRewardedLoading = true;
     });
-  }
-
-  _saveHistory() async {
-    final prefs = await SharedPreferences.getInstance();
-    prefs.setStringList('calc_history', _history);
-  }
-
-  void _buttonPressed(String buttonText) {
-    setState(() {
-      if (buttonText == 'AC') {
-        _output = '0';
-        _expression = '';
-        _num1 = 0;
-        _num2 = 0;
-        _operand = '';
-      } else if (buttonText == '⌫') {
-        if (_output.length > 1) {
-          _output = _output.substring(0, _output.length - 1);
-        } else {
-          _output = '0';
-        }
-      } else if (buttonText == '+' || buttonText == '-' || buttonText == '×' || buttonText == '÷') {
-        _num1 = double.tryParse(_output) ?? 0;
-        _operand = buttonText;
-        _expression = '$_output $_operand';
-        _isNewOp = true;
-      } else if (buttonText == '.') {
-        if (_isNewOp) {
-          _output = '0.';
-          _isNewOp = false;
-        } else if (!_output.contains('.')) {
-          _output = _output + '.';
-        }
-      } else if (buttonText == '=') {
-        _num2 = double.tryParse(_output) ?? 0;
-        double result = 0;
-        if (_operand == '+') result = _num1 + _num2;
-        if (_operand == '-') result = _num1 - _num2;
-        if (_operand == '×') result = _num1 * _num2;
-        if (_operand == '÷') {
-          if (_num2 == 0) {
-            _output = 'Error';
-            return;
-          }
-          result = _num1 / _num2;
-        }
-        String resStr = (result == result.toInt()) ? result.toInt().toString() : result.toStringAsFixed(4);
-        String histItem = '$_expression $_num2 = $resStr';
-        _history.insert(0, histItem);
-        if (_history.length > 20) _history.removeLast();
-        _saveHistory();
-
-        _expression = '';
-        _output = resStr;
-        _isNewOp = true;
-      } else {
-        if (_output == '0' || _isNewOp) {
-          _output = buttonText;
-          _isNewOp = false;
-        } else {
-          _output = _output + buttonText;
-        }
-      }
-    });
-  }
-
-  Widget _buildButton(String text, {Color? color, Color? textColor}) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(6.0),
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 22),
-            backgroundColor: color ?? const Color(0xFF1E293B),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: 0,
-          ),
-          onPressed: () => _buttonPressed(text),
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: textColor ?? Colors.white,
-            ),
-          ),
-        ),
+    RewardedAd.load(
+      adUnitId: ExtiroConfig.admobRewardedId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          setState(() {
+            _rewardedAd = ad;
+            _isRewardedLoading = false;
+          });
+          _setRewardedAdCallbacks();
+        },
+        onAdFailedToLoad: (LoadAdError error) {
+          setState(() {
+            _rewardedAd = null;
+            _isRewardedLoading = false;
+          });
+          debugPrint('Rewarded ad failed to load: $error');
+        },
       ),
     );
   }
 
-  void _showHistoryModal() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF1E293B),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Color(0xFF1E293B),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Calculation History', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () {
-                      setState(() {
-                        _history.clear();
-                        _saveHistory();
-                      });
-                      Navigator.pop(context);
-                    },
-                  )
-                ],
-              ),
-              const Divider(color: Colors.white24),
-              Expanded(
-                child: _history.isEmpty
-                    ? const Center(child: Text('No history yet', style: TextStyle(color: Colors.white54)))
-                    : ListView.builder(
-                        itemCount: _history.length,
-                        itemBuilder: (context, index) {
-                          return ListTile(
-                            title: Text(_history[index], style: const TextStyle(fontSize: 18, color: Colors.white70)),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        );
+  void _setRewardedAdCallbacks() {
+    _rewardedAd?.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) {
+        ad.dispose();
+        _loadRewardedAd();
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        ad.dispose();
+        _loadRewardedAd();
       },
     );
+  }
+
+  void _showRewardedAd() {
+    if (_rewardedAd != null) {
+      _rewardedAd!.show(
+        onUserEarnedReward: (AdWithoutView ad, RewardItem reward) {
+          setState(() {
+            _rewardPoints += (reward.amount > 0 ? reward.amount.toInt() : 10);
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Congratulations! You earned reward points!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        },
+      );
+      _rewardedAd = null;
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Rewarded ad is still loading. Please wait...'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      _loadRewardedAd();
+    }
+  }
+
+  @override
+  void dispose() {
+    _bannerAd?.dispose();
+    _rewardedAd?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('SmartCalc', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.history),
-            onPressed: _showHistoryModal,
-          ),
-        ],
+        title: const Text('Ad Rewards Pro'),
+        centerTitle: true,
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              alignment: Alignment.bottomRight,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    _expression,
-                    style: const TextStyle(fontSize: 20, color: Colors.white54),
+      body: SafeArea(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.card_giftcard,
+                        size: 80,
+                        color: Colors.deepPurple,
+                      ),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Watch Rewarded Ad',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Click the button below to watch a rewarded ad and earn points!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16, color: Colors.grey),
+                      ),
+                      const SizedBox(height: 32),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.deepPurple.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Reward Points: $_rewardPoints',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.deepPurple,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                      ElevatedButton.icon(
+                        onPressed: _isRewardedLoading ? null : _showRewardedAd,
+                        icon: _isRewardedLoading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.play_circle_fill),
+                        label: Text(
+                          _isRewardedLoading ? 'Loading Ad...' : 'Show Rewarded Ad',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 14,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    reverse: true,
-                    child: Text(
-                      _output,
-                      style: const TextStyle(fontSize: 56, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: Color(0xFF162032),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    _buildButton('AC', color: const Color(0xFFEF4444), textColor: Colors.white),
-                    _buildButton('⌫', color: const Color(0xFF334155), textColor: Colors.amber),
-                    _buildButton('%', color: const Color(0xFF334155), textColor: Colors.amber),
-                    _buildButton('÷', color: const Color(0xFF6366F1), textColor: Colors.white),
-                  ],
-                ),
-                Row(
-                  children: [
-                    _buildButton('7', color: const Color(0xFF1E293B)),
-                    _buildButton('8', color: const Color(0xFF1E293B)),
-                    _buildButton('9', color: const Color(0xFF1E293B)),
-                    _buildButton('×', color: const Color(0xFF6366F1), textColor: Colors.white),
-                  ],
-                ),
-                Row(
-                  children: [
-                    _buildButton('4', color: const Color(0xFF1E293B)),
-                    _buildButton('5', color: const Color(0xFF1E293B)),
-                    _buildButton('6', color: const Color(0xFF1E293B)),
-                    _buildButton('-', color: const Color(0xFF6366F1), textColor: Colors.white),
-                  ],
-                ),
-                Row(
-                  children: [
-                    _buildButton('1', color: const Color(0xFF1E293B)),
-                    _buildButton('2', color: const Color(0xFF1E293B)),
-                    _buildButton('3', color: const Color(0xFF1E293B)),
-                    _buildButton('+', color: const Color(0xFF6366F1), textColor: Colors.white),
-                  ],
-                ),
-                Row(
-                  children: [
-                    _buildButton('00', color: const Color(0xFF1E293B)),
-                    _buildButton('0', color: const Color(0xFF1E293B)),
-                    _buildButton('.', color: const Color(0xFF1E293B)),
-                    _buildButton('=', color: const Color(0xFFEC4899), textColor: Colors.white),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+            if (_isBannerLoaded && _bannerAd != null)
+              Container(
+                alignment: Alignment.center,
+                width: _bannerAd!.size.width.toDouble(),
+                height: _bannerAd!.size.height.toDouble(),
+                child: AdWidget(ad: _bannerAd!),
+              ),
+          ],
+        ),
       ),
     );
   }
