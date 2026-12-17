@@ -1,0 +1,391 @@
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../xv.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #050814;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+window.__duration = 9.0;
+window.__narration = "Main Extiro AI hoon! Main aapka koi bhi kaam kar sakta hoon, jaise app banana, video banana, voice banana, ya fir photos banana.";
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// Generate background particles
+const particles = [];
+const rng = new XV.RNG(42);
+for(let i=0; i<60; i++) {
+  particles.push({
+    x: rng.next(0, 1280),
+    y: rng.next(0, 720),
+    size: rng.next(1, 3.5),
+    speedY: rng.next(-0.3, -1.0),
+    speedX: rng.next(-0.2, 0.2),
+    alpha: rng.next(0.2, 0.8),
+    seed: rng.next(0, 100)
+  });
+}
+
+// Floating AI icons configuration
+const icons = [
+  {type: 'app', label: '</>', x: 260, y: 220, baseScale: 1},
+  {type: 'video', label: '▶', x: 1020, y: 250, baseScale: 1},
+  {type: 'voice', label: '🎙', x: 200, y: 480, baseScale: 1},
+  {type: 'photo', label: '🖼', x: 1080, y: 460, baseScale: 1}
+];
+
+window.__seek = function(t) {
+  const D = window.__duration;
+  ctx.clearRect(0, 0, 1280, 720);
+
+  // --- CAMERA & PARALLAX ---
+  const cam = XV.camera(t, D, { zoom: 1.02, x: 0, y: 0 });
+  ctx.save();
+  ctx.translate(640, 360);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-640 + cam.x, -360 + cam.y);
+
+  // --- BACKGROUND GRADIENT & GLOW ---
+  const bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 700);
+  bgGrad.addColorStop(0, '#101b3b');
+  bgGrad.addColorStop(0.5, '#070b19');
+  bgGrad.addColorStop(1, '#020308');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Background grid lines (futuristic)
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.03)';
+  ctx.lineWidth = 1;
+  for(let x=0; x<1280; x+=60) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 720); ctx.stroke();
+  }
+  for(let y=0; y<720; y+=60) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1280, y); ctx.stroke();
+  }
+
+  // --- PARTICLES ---
+  particles.forEach(p => {
+    let px = (p.x + p.speedX * t * 20 + 1280) % 1280;
+    let py = (p.y + p.speedY * t * 40 + 720) % 720;
+    ctx.fillStyle = `rgba(0, 230, 255, ${p.alpha})`;
+    ctx.beginPath();
+    ctx.arc(px, py, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // --- CENTRAL AI CORE GLOW (BEHIND CHARACTER) ---
+  const corePulse = 1 + Math.sin(t * 3) * 0.1;
+  const coreGrad = ctx.createRadialGradient(640, 380, 10, 640, 380, 250 * corePulse);
+  coreGrad.addColorStop(0, 'rgba(0, 150, 255, 0.25)');
+  coreGrad.addColorStop(0.5, 'rgba(0, 240, 255, 0.08)');
+  coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = coreGrad;
+  ctx.fillRect(390, 130, 500, 500);
+
+  // --- FLOATING AI ELEMENTS (ICONS) ---
+  icons.forEach((ic, index) => {
+    const floatOffset = Math.sin(t * 2 + index * 1.5) * 12;
+    const currentY = ic.y + floatOffset;
+    const appearProg = XV.tw(t, 0.2 + index * 0.1, 0.8 + index * 0.1, 0, 1, XV.E.back);
+    
+    if (appearProg > 0) {
+      ctx.save();
+      ctx.translate(ic.x, currentY);
+      ctx.scale(appearProg, appearProg);
+
+      // Icon Glow
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 15;
+
+      // Icon Circle
+      ctx.fillStyle = 'rgba(10, 25, 50, 0.85)';
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Icon Text / Symbol
+      ctx.shadowBlur = 5;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 22px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ic.label, 0, 2);
+
+      // Orbit ring detail
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, 45, t * 2, t * 2 + Math.PI / 2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  });
+
+  // --- CHARACTER (ANIMATED AI ASSISTANT) ---
+  const charYAnim = XV.tw(t, 0, 0.6, 100, 0, XV.E.out);
+  const charAlpha = XV.tw(t, 0, 0.5, 0, 1, XV.E.inOut);
+  
+  ctx.save();
+  ctx.globalAlpha = charAlpha;
+  ctx.translate(640, 380 + charYAnim);
+
+  // Character Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.beginPath();
+  ctx.ellipse(0, 230, 90, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Torso / Suit (Futuristic Jacket)
+  const bodyGrad = ctx.createLinearGradient(-80, 80, 80, 220);
+  bodyGrad.addColorStop(0, '#1a2942');
+  bodyGrad.addColorStop(0.5, '#0f172a');
+  bodyGrad.addColorStop(1, '#090d16');
+  
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(-90, 220);
+  ctx.lineTo(-70, 90);
+  ctx.lineTo(-40, 75);
+  ctx.lineTo(0, 95);
+  ctx.lineTo(40, 75);
+  ctx.lineTo(70, 90);
+  ctx.lineTo(90, 220);
+  ctx.closePath();
+  ctx.fill();
+
+  // Collar & Glowing Core on chest
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-30, 85);
+  ctx.lineTo(0, 105);
+  ctx.lineTo(30, 85);
+  ctx.stroke();
+
+  // Chest AI Emblem (Glowing Diamond)
+  const emblemGlow = 0.5 + Math.sin(t * 5) * 0.5;
+  ctx.fillStyle = '#00f0ff';
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 10 + emblemGlow * 10;
+  ctx.beginPath();
+  ctx.moveTo(0, 125);
+  ctx.lineTo(12, 140);
+  ctx.lineTo(0, 155);
+  ctx.lineTo(-12, 140);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0; // reset
+
+  // Neck
+  ctx.fillStyle = '#f5c6a5';
+  ctx.fillRect(-20, 50, 40, 35);
+
+  // Head / Face
+  const headGrad = ctx.createRadialGradient(0, -10, 10, 0, 0, 80);
+  headGrad.addColorStop(0, '#ffdbbd');
+  headGrad.addColorStop(1, '#e8b392');
+  
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 75, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hair (Modern styled dark blue/black hair with cyan highlights)
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(0, -10, 77, Math.PI, Math.PI * 2);
+  ctx.lineTo(70, 10);
+  ctx.quadraticCurveTo(80, -40, 40, -75);
+  ctx.quadraticCurveTo(0, -85, -40, -75);
+  ctx.quadraticCurveTo(-80, -40, -70, 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Hair highlight streak
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, -12, 74, Math.PI * 1.1, Math.PI * 1.5);
+  ctx.stroke();
+
+  // Eyes (Confident and friendly)
+  ctx.fillStyle = '#1e293b';
+  // Left eye
+  ctx.beginPath();
+  ctx.ellipse(-25, -5, 7, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Right eye
+  ctx.beginPath();
+  ctx.ellipse(25, -5, 7, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Friendly Smile
+  ctx.strokeStyle = '#9c5935';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 15, 22, 0.1 * Math.PI, 0.9 * Math.PI);
+  ctx.stroke();
+
+  // Cheek blush / tech glow lines on face
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-55, 10); ctx.lineTo(-45, 15);
+  ctx.moveTo(55, 10); ctx.lineTo(45, 15);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // --- FOREGROUND HOLOGRAPHIC UI FRAME ---
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.15)';
+  ctx.lineWidth = 2;
+  // Top left corner
+  ctx.beginPath(); ctx.moveTo(60, 80); ctx.lineTo(60, 50); ctx.lineTo(90, 50); ctx.stroke();
+  // Top right corner
+  ctx.beginPath(); ctx.moveTo(1220, 80); ctx.lineTo(1220, 50); ctx.lineTo(1190, 50); ctx.stroke();
+  // Bottom left corner
+  ctx.beginPath(); ctx.moveTo(60, 640); ctx.lineTo(60, 670); ctx.lineTo(90, 670); ctx.stroke();
+  // Bottom right corner
+  ctx.beginPath(); ctx.moveTo(1220, 640); ctx.lineTo(1220, 670); ctx.lineTo(1190, 670); ctx.stroke();
+
+  // --- TYPOGRAPHY / SUBTITLES (NARRATION HIGHLIGHTS) ---
+  const textY = 635;
+  
+  // Background pill for subtitles
+  ctx.fillStyle = 'rgba(5, 10, 25, 0.75)';
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(240, 595, 800, 70, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  // Dynamic Word Highlighting according to narration timing
+  // "Main Extiro AI hoon! Main aapka koi bhi kaam kar sakta hoon, jaise app banana, video banana, voice banana, ya fir photos banana."
+  const wordsList = [
+    {word: "Main", start: 0.3, end: 0.7},
+    {word: "Extiro", start: 0.7, end: 1.2, highlight: true},
+    {word: "AI", start: 1.2, end: 1.6, highlight: true},
+    {word: "hoon!", start: 1.6, end: 2.0},
+    {word: "Main", start: 2.2, end: 2.5},
+    {word: "aapka", start: 2.5, end: 2.8},
+    {word: "koi", start: 2.8, end: 3.1},
+    {word: "bhi", start: 3.1, end: 3.4},
+    {word: "kaam", start: 3.4, end: 3.7},
+    {word: "kar", start: 3.7, end: 3.9},
+    {word: "sakta", start: 3.9, end: 4.2},
+    {word: "hoon,", start: 4.2, end: 4.6},
+    {word: "jaise", start: 4.7, end: 5.0},
+    {word: "app", start: 5.0, end: 5.4, highlight: true},
+    {word: "banana,", start: 5.4, end: 5.9},
+    {word: "video", start: 6.0, end: 6.4, highlight: true},
+    {word: "banana,", start: 6.4, end: 6.8},
+    {word: "voice", start: 6.9, end: 7.3, highlight: true},
+    {word: "banana,", start: 7.3, end: 7.7},
+    {word: "ya", start: 7.7, end: 7.9},
+    {word: "fir", start: 7.9, end: 8.1},
+    {word: "photos", start: 8.1, end: 8.5, highlight: true},
+    {word: "banana.", start: 8.5, end: 8.9}
+  ];
+
+  ctx.font = 'bold 30px "Noto Sans", "Noto Sans Devanagari", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Measure and render words neatly in a single line centered
+  // Let's build phrases or render active sliding text
+  let activePhrase = "";
+  let currentActiveWord = wordsList.find(w => t >= w.start && t <= w.end);
+  
+  // Show active context window of words around current time
+  let visibleWords = wordsList.filter(w => t >= w.start - 0.5 && t <= w.end + 1.2);
+  
+  // Simpler elegant subtitle rendering: Display the full sentence with the current spoken words highlighted brightly
+  let startX = 640;
+  // Calculate total width approximation or split into segments
+  // Better approach: render current spoken sentence group
+  let currentGroup = 0;
+  if (t > 4.6) currentGroup = 1;
+
+  let renderText = currentGroup === 0 
+    ? "Main Extiro AI hoon! Main aapka koi bhi kaam kar sakta hoon,"
+    : "jaise app banana, video banana, voice banana, ya fir photos banana.";
+
+  // Render subtitle background glow
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 10;
+
+  // Render text with highlight effect on active words
+  let xOffset = 0;
+  // Measure total width to center align
+  ctx.font = '28px "Noto Sans", "Noto Sans Devanagari", sans-serif';
+  
+  // We'll draw word by word with proper coloring
+  let currentSentenceWords = wordsList.filter(w => {
+    if (currentGroup === 0) return w.start < 4.7;
+    else return w.start >= 4.7;
+  });
+
+  // Calculate total width for centering
+  let totalW = 0;
+  currentSentenceWords.forEach(w => {
+    totalW += ctx.measureText(w.word + " ").width;
+  });
+
+  let curX = 640 - totalW / 2;
+  currentSentenceWords.forEach(w => {
+    let isSpoken = t >= w.start;
+    let isCurrent = t >= w.start && t <= w.end;
+
+    if (isCurrent && w.highlight) {
+      ctx.fillStyle = '#00ffff';
+      ctx.shadowBlur = 15;
+    } else if (isSpoken) {
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowBlur = 5;
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.shadowBlur = 0;
+    }
+
+    let metrics = ctx.measureText(w.word + " ");
+    ctx.fillText(w.word, curX + metrics.width / 2, 630);
+    curX += metrics.width;
+  });
+
+  ctx.shadowBlur = 0; // reset shadow
+
+  // --- POST PROCESSING (VIGNETTE & GRAIN) ---
+  XV.vignette(ctx, 1280, 720);
+  XV.grain(ctx, 1280, 720, t);
+
+  ctx.restore();
+
+  // --- GLOBAL FADE IN / OUT ---
+  XV.fade(t, D);
+};
+</script>
+</body>
+</html>

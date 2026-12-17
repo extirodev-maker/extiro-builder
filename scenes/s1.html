@@ -1,0 +1,244 @@
+<html><head><meta charset="utf-8">
+<script src="../xv.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap');
+body { margin:0; width:1280px; height:1280px; overflow:hidden; background:#05050a; }
+canvas { display:block; width:1280px; height:720px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+window.__duration = 5.0;
+window.__narration = "Aur aap jo yeh video dekh rahe hain, yeh bhi Extiro AI ke dwara hi banaya gaya hai!";
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+window.__seek = function(t) {
+    ctx.save();
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Camera move
+    const cam = XV.camera(t, window.__duration, { zoom: 1.02, x: 0, y: 0 });
+    ctx.translate(cam.x, cam.y);
+    ctx.scale(cam.zoom, cam.zoom);
+
+    // Background Gradient & Grid
+    let bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 900);
+    bgGrad.addColorStop(0, '#0c0f24');
+    bgGrad.addColorStop(1, '#020308');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Tech grid floor
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.05)';
+    ctx.lineWidth = 1.5;
+    for(let i=0; i<15; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 450 + i*25);
+        ctx.lineTo(1280, 450 + i*25);
+        ctx.stroke();
+    }
+
+    // Particles (Dust/AI sparks)
+    for(let i=0; i<40; i++) {
+        let px = (XV.rng(i * 99) * 1280 + t * 20 * (i % 2 === 0 ? 1 : -1)) % 1280;
+        let py = (XV.rng(i * 33) * 720 + Math.sin(t + i) * 10) % 720;
+        let pAlpha = XV.clamp(Math.sin(t * 2 + i) * 0.5 + 0.5, 0.1, 0.8);
+        ctx.fillStyle = i % 3 === 0 ? `rgba(0, 240, 255, ${pAlpha})` : `rgba(168, 85, 247, ${pAlpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, XV.rng(i*7) * 2 + 1, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Boy / Character Animation (Proudly pointing forward)
+    let boyAnim = XV.tw(t, 0.2, 0.8, 0, 1, 'back');
+    let boyX = 380;
+    let boyY = 520;
+
+    // Boy Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(boyX, boyY + 10, 80, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Boy Body (Stylized 2.5D Vector)
+    ctx.save();
+    ctx.translate(boyX, boyY);
+
+    // Torso
+    let torsoGrad = ctx.createLinearGradient(-40, -100, 40, 0);
+    torsoGrad.addColorStop(0, '#3b82f6');
+    torsoGrad.addColorStop(1, '#1d4ed8');
+    ctx.fillStyle = torsoGrad;
+    ctx.beginPath();
+    ctx.roundRect(-45, -120, 90, 130, [25, 25, 10, 10]);
+    ctx.fill();
+
+    // Hoodie / Jacket collar glow
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-30, -110);
+    ctx.lineTo(0, -80);
+    ctx.lineTo(30, -110);
+    ctx.stroke();
+
+    // Head
+    let headGrad = ctx.createRadialGradient(-5, -175, 5, 0, -165, 45);
+    headGrad.addColorStop(0, '#fde047');
+    headGrad.addColorStop(1, '#ca8a04');
+    ctx.fillStyle = headGrad;
+    ctx.beginPath();
+    ctx.arc(0, -170, 42, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair (Stylish modern sweep)
+    ctx.fillStyle = '#1e1b4b';
+    ctx.beginPath();
+    ctx.moveTo(-45, -180);
+    ctx.bezierCurveTo(-50, -210, 20, -220, 45, -170);
+    ctx.bezierCurveTo(20, -190, -20, -190, -45, -180);
+    ctx.fill();
+
+    // Pointing Arm (Right arm pointing towards logo)
+    let armAngle = XV.tw(t, 0.4, 0.9, 0, -0.2, 'out');
+    ctx.save();
+    ctx.translate(40, -100);
+    ctx.rotate(armAngle);
+    
+    let armGrad = ctx.createLinearGradient(0, 0, 120, 0);
+    armGrad.addColorStop(0, '#2563eb');
+    armGrad.addColorStop(1, '#60a5fa');
+    ctx.fillStyle = armGrad;
+    ctx.beginPath();
+    ctx.roundRect(0, -15, 120, 30, 15);
+    ctx.fill();
+
+    // Hand pointing index finger glow
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(125, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(125, 0, 18, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+
+    // Extiro AI Logo Reveal Animation
+    let logoAppear = XV.tw(t, 0.8, 1.4, 0, 1, 'back');
+    if (logoAppear > 0) {
+        ctx.save();
+        ctx.translate(850, 300);
+        ctx.scale(logoAppear, logoAppear);
+
+        // Glowing backdrop for logo
+        let glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 220);
+        glow.addColorStop(0, 'rgba(0, 240, 255, 0.25)');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 220, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer rotating ring (Tech accent)
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.6)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([15, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 110, t * 1.5, t * 1.5 + Math.PI * 1.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Inner glowing core
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#00f0ff';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 80, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // AI Star / Spark symbol
+        ctx.fillStyle = '#00f0ff';
+        ctx.shadowColor = '#00f0ff';
+        ctx.shadowBlur = 25;
+        ctx.beginPath();
+        ctx.moveTo(0, -50);
+        ctx.quadraticCurveTo(0, 0, 50, 0);
+        ctx.quadraticCurveTo(0, 0, 0, 50);
+        ctx.quadraticCurveTo(0, 0, -50, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -50);
+        ctx.fill();
+        ctx.shadowBlur = 0; // reset
+
+        // Extiro AI Text
+        ctx.textAlign = 'center';
+        ctx.font = '700 38px "Noto Sans", sans-serif';
+        let textGrad = ctx.createLinearGradient(-150, 0, 150, 0);
+        textGrad.addColorStop(0, '#00f0ff');
+        textGrad.addColorStop(1, '#a855f7');
+        ctx.fillStyle = textGrad;
+        ctx.fillText("EXTIRO AI", 0, 135);
+
+        ctx.font = '400 16px "Noto Sans", sans-serif';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText("Next-Gen Video Generation", 0, 165);
+
+        ctx.restore();
+    }
+
+    // Narration Subtitles (Hindi Devanagari & English)
+    let subAlpha = XV.fade(t, window.__duration);
+    ctx.save();
+    ctx.globalAlpha = subAlpha;
+    ctx.textAlign = 'center';
+    
+    // Background Pill for Subtitle
+    ctx.fillStyle = 'rgba(5, 5, 15, 0.75)';
+    ctx.beginPath();
+    ctx.roundRect(140, 610, 1000, 70, 20);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Subtitle Text Highlight Effect
+    ctx.font = '700 24px "Noto Sans Devanagari", sans-serif';
+    ctx.fillStyle = '#ffffff';
+    
+    let wordsText = "Aur aap jo yeh video dekh rahe hain, yeh bhi Extiro AI ke dwara hi banaya gaya hai!";
+    // Simple dynamic highlight logic based on time
+    let highlightProgress = XV.prog(t, 0.3, 4.5);
+    
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillText("Aur aap jo yeh video dekh rahe hain, yeh bhi Extiro AI ke dwara hi banaya gaya hai!", 640, 653);
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+
+    // Post-processing: Vignette and Grain
+    XV.vignette(ctx, 1280, 720);
+    XV.grain(ctx, 1280, 720, t);
+
+    // Fade in/out wrapper
+    let globalFade = XV.fade(t, window.__duration);
+    if (globalFade < 1) {
+        ctx.fillStyle = `rgba(5, 5, 10, ${1 - globalFade})`;
+        ctx.fillRect(0, 0, 1280, 720);
+    }
+
+    ctx.restore();
+};
+
+window.__seek(0);
+</script>
+</body>
+</html>

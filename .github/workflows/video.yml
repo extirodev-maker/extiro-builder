@@ -1,0 +1,30 @@
+name: Video
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-color-emoji
+      - name: Browser
+        run: npm install --no-audit --no-fund puppeteer@23.11.1
+      - name: Render
+        run: node render.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-video
+          path: out/video.mp4
+          compression-level: 0
+          retention-days: 2
