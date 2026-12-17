@@ -1,0 +1,263 @@
+<html><head><meta charset="utf-8"><script src="../xv.js"></script><style>@import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&display=swap');body{margin:0;width:1280px;height:720px;overflow:hidden;background:#05050f}</style></head><body><canvas id="c" width="1280" height="720"></canvas><script>
+window.__duration = 4.0;
+window.__narration = "Welcome to Extiro AI!";
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+window.__seek = function(t) {
+    ctx.save();
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Camera move
+    const cam = XV.camera(t, 4.0, {zoom: 1.02, x: 0, y: 0});
+    ctx.translate(cam.x, cam.y);
+    ctx.scale(cam.zoom, cam.zoom);
+
+    // Background Gradient
+    let bgGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+    bgGrad.addColorStop(0, '#0a0a23');
+    bgGrad.addColorStop(0.5, '#121238');
+    bgGrad.addColorStop(1, '#1b0d2b');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Background Tech Grid & Particles (Parallax Layer 1)
+    ctx.strokeStyle = 'rgba(100, 200, 255, 0.05)';
+    ctx.lineWidth = 1;
+    for(let i=0; i<20; i++) {
+        let y = (i * 40 + t * 10) % 720;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1280, y);
+        ctx.stroke();
+    }
+
+    // Floating tech nodes
+    for(let i=0; i<30; i++) {
+        let rx = (XV.rng(i * 99) * 1280);
+        let ry = (XV.rng(i * 33) * 720 + t * 20 * (i % 3 + 1)) % 720;
+        let alpha = XV.clamp(XV.rng(i * 77), 0.1, 0.6);
+        ctx.fillStyle = `rgba(0, 229, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Glowing orb behind boy
+    let orbX = 640;
+    let orbY = 360;
+    let orbGrad = ctx.createRadialGradient(orbX, orbY, 10, orbX, orbY, 350);
+    orbGrad.addColorStop(0, 'rgba(0, 229, 255, 0.25)');
+    orbGrad.addColorStop(0.5, 'rgba(120, 0, 255, 0.1)');
+    orbGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 350, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Boy Animation values (entering from bottom/scale up)
+    let boyScale = XV.tw(t, 0.2, 0.9, 0.8, 1.0, 'outBack');
+    let boyY = XV.tw(t, 0.2, 0.9, 200, 0, 'outBack');
+
+    ctx.save();
+    ctx.translate(640, 420 + boyY);
+    ctx.scale(boyScale, boyScale);
+
+    // --- BOY GRAPHICS ---
+    // Shadow under boy
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(0, 210, 120, 25, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Body / Hoodie
+    let bodyGrad = ctx.createLinearGradient(-100, 50, 100, 200);
+    bodyGrad.addColorStop(0, '#00d2ff');
+    bodyGrad.addColorStop(1, '#3a7bd5');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(-90, 200);
+    ctx.quadraticCurveTo(-110, 100, -70, 70);
+    ctx.lineTo(70, 70);
+    ctx.quadraticCurveTo(110, 100, 90, 200);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hoodie collar / zipper
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-15, 70);
+    ctx.lineTo(0, 110);
+    ctx.lineTo(15, 70);
+    ctx.fill();
+
+    // Neck
+    ctx.fillStyle = '#fcd0a1';
+    ctx.fillRect(-20, 35, 40, 45);
+
+    // Head
+    ctx.fillStyle = '#fcd0a1';
+    ctx.beginPath();
+    ctx.arc(0, -15, 75, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair
+    ctx.fillStyle = '#2c1e1a';
+    ctx.beginPath();
+    ctx.moveTo(-75, -15);
+    ctx.quadraticCurveTo(-80, -70, -20, -90);
+    ctx.quadraticCurveTo(30, -95, 70, -60);
+    ctx.quadraticCurveTo(80, -20, 75, 10);
+    ctx.quadraticCurveTo(50, -40, 0, -80);
+    ctx.quadraticCurveTo(-40, -60, -75, -15);
+    ctx.fill();
+
+    // Friendly Eyes
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.arc(-25, -20, 7, 0, Math.PI * 2);
+    ctx.arc(25, -20, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye shines
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-27, -23, 2.5, 0, Math.PI * 2);
+    ctx.arc(23, -23, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cheeks (blush)
+    ctx.fillStyle = 'rgba(255, 100, 100, 0.3)';
+    ctx.beginPath();
+    ctx.arc(-32, -5, 10, 0, Math.PI * 2);
+    ctx.arc(32, -5, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Big Smile
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, -15, 25, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // Waving Right Arm
+    let waveAngle = Math.sin(t * 8) * 0.25 - 0.8;
+    ctx.save();
+    ctx.translate(85, 90);
+    ctx.rotate(waveAngle);
+    
+    // Arm sleeve
+    ctx.fillStyle = '#00d2ff';
+    ctx.beginPath();
+    ctx.roundRect(0, -20, 80, 40, 20);
+    ctx.fill();
+    
+    // Hand
+    ctx.fillStyle = '#fcd0a1';
+    ctx.beginPath();
+    ctx.arc(80, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Left Arm (steady)
+    ctx.save();
+    ctx.translate(-85, 100);
+    ctx.rotate(0.3);
+    ctx.fillStyle = '#3a7bd5';
+    ctx.beginPath();
+    ctx.roundRect(-70, -20, 70, 40, 20);
+    ctx.fill();
+    ctx.fillStyle = '#fcd0a1';
+    ctx.beginPath();
+    ctx.arc(-70, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore(); // Restore Boy Transform
+
+    // --- UI / TECH ELEMENTS ---
+    let uiAlpha = XV.tw(t, 0.5, 1.2, 0, 1, 'out');
+    ctx.globalAlpha = uiAlpha;
+
+    // Floating AI Hologram Badge
+    let badgeY = 120 + Math.sin(t * 3) * 8;
+    ctx.save();
+    ctx.translate(640, badgeY);
+
+    ctx.shadowColor = 'rgba(0, 229, 255, 0.8)';
+    ctx.shadowBlur = 20;
+
+    ctx.fillStyle = 'rgba(10, 15, 40, 0.85)';
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-160, -35, 320, 70, 35);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0; // reset shadow for text
+
+    // Badge Text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 28px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('EXTIRO AI', 0, 2);
+
+    ctx.restore();
+
+    // --- TYPOGRAPHY / NARRATION HIGHLIGHT ---
+    ctx.globalAlpha = 1.0;
+    let textAnim = XV.tw(t, 0.3, 0.8, 40, 0, 'outBack');
+    let textAlpha = XV.tw(t, 0.3, 0.6, 0, 1, 'linear');
+
+    ctx.save();
+    ctx.globalAlpha = textAlpha;
+    ctx.font = '700 48px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+
+    // Glow for text
+    ctx.shadowColor = 'rgba(0, 229, 255, 0.6)';
+    ctx.shadowBlur = 15;
+
+    let textY = 660 + textAnim;
+    
+    // Draw subtitle background pill
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.roundRect(340, textY - 60, 600, 80, 40);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // Word by word highlight simulation
+    let wordsArr = ["Welcome", "to", "Extiro", "AI!"];
+    // Simplified active word based on time t
+    let activeWordIdx = Math.floor(XV.prog(t, 0.5, 3.5) * 4);
+    activeWordIdx = XV.clamp(activeWordIdx, 0, 3);
+
+    let currentX = 640 - 210;
+    // Simple static render with highlighted Extiro AI
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 42px "Noto Sans", sans-serif';
+    ctx.fillText("Welcome to ", 530, textY);
+
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillText("Extiro AI!", 800, textY);
+
+    ctx.restore();
+
+    // Vignette & Grain
+    XV.vignette(ctx, 1280, 720);
+    XV.grain(ctx, 1280, 720, t);
+
+    // Fade in/out
+    XV.fade(t, 4.0);
+
+    ctx.restore();
+};
+</script></body></html>
