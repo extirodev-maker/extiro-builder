@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<title>Scene 1</title>
+<style>
+    html,body{
+        margin:0;
+        width:1280px;
+        height:720px;
+        overflow:hidden;
+        background:#111;
+        font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;
+        color:#fff;
+        position:relative;
+    }
+    #scene{
+        position:relative;
+        width:100%;
+        height:100%;
+    }
+    .desk{
+        position:absolute;
+        bottom:80px;
+        left:50%;
+        width:800px;
+        height:120px;
+        margin-left:-400px;
+        background:#222;
+        border-radius:8px;
+        box-shadow:0 4px 10px rgba(0,0,0,0.8);
+    }
+    .monitor{
+        position:absolute;
+        bottom:130px;
+        left:50%;
+        width:400px;
+        height:250px;
+        margin-left:-200px;
+        background:#0a0a0a;
+        border-radius:6px;
+        box-shadow:0 0 8px 2px #000;
+    }
+    .screen{
+        position:absolute;
+        top:15px;
+        left:15px;
+        right:15px;
+        bottom:15px;
+        background:#001a00;
+        border-radius:4px;
+        box-shadow:0 0 20px 5px #001a00;
+    }
+    .developer{
+        position:absolute;
+        bottom:200px;
+        left:calc(50% + 180px);
+        width:60px;
+        height:120px;
+        background:#333;
+        border-radius:30px 30px 10px 10px;
+        transform-origin:bottom center;
+    }
+    .developer::before{
+        content:"";
+        position:absolute;
+        top:0;
+        left:10px;
+        width:40px;
+        height:40px;
+        background:#444;
+        border-radius:50%;
+    }
+    #caption{
+        position:absolute;
+        bottom:20px;
+        left:50%;
+        transform:translateX(-50%);
+        font-size:32px;
+        line-height:1.4;
+        text-align:center;
+        pointer-events:none;
+    }
+    #caption span{
+        opacity:0;
+        transition:opacity 0.1s linear;
+    }
+    #fadeOverlay{
+        position:absolute;
+        top:0; left:0; right:0; bottom:0;
+        background:#000;
+        pointer-events:none;
+        opacity:1;
+    }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="scene">
+    <div class="desk"></div>
+    <div class="monitor">
+        <div class="screen"></div>
+    </div>
+    <div class="developer"></div>
+    <div id="caption"></div>
+    <div id="fadeOverlay"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+</script>
+
+<script>
+// Global scene data
+window.__duration = 5.0; // seconds
+window.__narration = "Ek baar ek developer raat ke sannate me baith kar app banane ki koshish kar raha tha.";
+window.__words = [
+    {w:"Ek",s:0.30,e:0.50},
+    {w:"baar",s:0.50,e:0.70},
+    {w:"ek",s:0.70,e:0.90},
+    {w:"developer",s:0.90,e:1.10},
+    {w:"raat",s:1.10,e:1.30},
+    {w:"ke",s:1.30,e:1.50},
+    {w:"sannate",s:1.50,e:1.70},
+    {w:"me",s:1.70,e:1.90},
+    {w:"baith",s:1.90,e:2.10},
+    {w:"kar",s:2.10,e:2.30},
+    {w:"app",s:2.30,e:2.50},
+    {w:"banane",s:2.50,e:2.70},
+    {w:"ki",s:2.70,e:2.90},
+    {w:"koshish",s:2.90,e:3.10},
+    {w:"kar",s:3.10,e:3.30},
+    {w:"raha",s:3.30,e:3.50},
+    {w:"tha.",s:3.50,e:3.70}
+];
+
+// Build caption spans
+const captionDiv = document.getElementById('caption');
+window.__words.forEach((obj,i)=>{
+    const span=document.createElement('span');
+    span.textContent=obj.w+" ";
+    span.id='word'+i;
+    captionDiv.appendChild(span);
+});
+
+// GSAP timeline for visual beats
+const tl = gsap.timeline({paused:true});
+
+// Monitor glow synced with narration start
+tl.to(".screen",{
+    backgroundColor:"#004400",
+    boxShadow:"0 0 30px 10px #00ff00",
+    duration:3.4,
+    ease:"power2.inOut"
+},0.3);
+
+// Slight developer sway (sad posture)
+tl.to(".developer",{
+    rotation: -5,
+    transformOrigin:"bottom center",
+    duration:1.2,
+    yoyo:true,
+    repeat:-1,
+    ease:"sine.inOut"
+},0.3);
+
+function __updateWords(t){
+    window.__words.forEach((obj,i)=>{
+        const span=document.getElementById('word'+i);
+        if(t>=obj.s){
+            span.style.opacity=1;
+        }else{
+            span.style.opacity=0;
+        }
+    });
+}
+
+function __updateFade(t){
+    const D=0.4;
+    let o=0;
+    if(t< D){
+        o=1-(t/D);
+    }else if(t> window.__duration - D){
+        o=(t-(window.__duration-D))/D;
+    }else{
+        o=0;
+    }
+    document.getElementById('fadeOverlay').style.opacity=o;
+}
+
+// Main deterministic seek function
+window.__seek = function(t){
+    t = Math.max(0, Math.min(t, window.__duration));
+    tl.time(t);
+    __updateWords(t);
+    __updateFade(t);
+};
+</script>
+</body>
+</html>

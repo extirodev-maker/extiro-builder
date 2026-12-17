@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<title>Scene 2/4 - Bugs</title>
+<style>
+    body{margin:0;width:1280px;height:720px;overflow:hidden;background:#000;font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;}
+    #canvas{display:block;}
+    #overlay{
+        position:absolute;top:0;left:0;width:1280px;height:720px;pointer-events:none;
+        display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+        padding-bottom:80px;color:#fff;font-size:48px;text-shadow:0 0 8px #000;
+    }
+    #overlay span{opacity:0;transition:opacity 0.1s linear;}
+    #fade{
+        position:absolute;top:0;left:0;width:1280px;height:720px;background:#000;pointer-events:none;
+    }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720"></canvas>
+<div id="overlay"></div>
+<div id="fade"></div>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------------------------------------------------------------------
+// Global data (narration, timing, words)
+window.__narration = "Code likhte likhte bugs aur errors ne uska dimaag kharab kar diya.";
+window.__duration  = 5.6; // seconds (incl. fade‑in/out)
+
+window.__words = [
+    {w:"Code",               s:0.30, e:0.65},
+    {w:"likhte",             s:0.70, e:1.05},
+    {w:"likhte",             s:1.10, e:1.45},
+    {w:"bugs",               s:1.50, e:1.85},
+    {w:"aur",                s:1.90, e:2.25},
+    {w:"errors",             s:2.30, e:2.65},
+    {w:"ne",                 s:2.70, e:3.05},
+    {w:"uska",               s:3.10, e:3.45},
+    {w:"dimaag",             s:3.50, e:3.85},
+    {w:"kharab",             s:3.90, e:4.25},
+    {w:"kar",                s:4.30, e:4.65},
+    {w:"diya.",              s:4.70, e:5.05}
+];
+
+// ---------------------------------------------------------------------
+// Prepare HTML overlay for words
+const overlay = document.getElementById('overlay');
+window.__words.forEach(obj=>{
+    const span=document.createElement('span');
+    span.textContent=obj.w;
+    overlay.appendChild(span);
+    obj._el=span; // keep reference
+});
+
+// ---------------------------------------------------------------------
+// Canvas + 2D drawing (deterministic)
+const canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d',{preserveDrawingBuffer:true});
+
+// ---------------------------------------------------------------------
+// Helper: deterministic rng based on seed
+function rngFromSeed(seed){
+    let x = Math.sin(seed)*10000;
+    return function(){
+        x = Math.sin(x)*10000;
+        return x-Math.floor(x);
+    };
+}
+
+// ---------------------------------------------------------------------
+// Main render function called by external driver
+window.__seek = function(t){
+    // ---- CLEAR & BACKGROUND -------------------------------------------------
+    ctx.clearRect(0,0,1280,720);
+    const bgGrad=ctx.createLinearGradient(0,0,0,720);
+    bgGrad.addColorStop(0,'#111');
+    bgGrad.addColorStop(1,'#000');
+    ctx.fillStyle=bgGrad;
+    ctx.fillRect(0,0,1280,720);
+
+    // ---- DRAW RED BUGS ------------------------------------------------------
+    const bugCount=7;
+    for(let i=0;i<bugCount;i++){
+        const rng=rngFromSeed(t*123.45 + i*987.65);
+        // Position via noise‑like deterministic values
+        const nx = XV.noise(t*0.3 + i*1.7, i*10);
+        const ny = XV.noise(t*0.3 + i*2.1, i*20);
+        const x = 640 + (nx-0.5)*800;
+        const y = 360 + (ny-0.5)*600;
+        const size = 50 + XV.noise(t*0.5 + i, i*30)*30;
+
+        // Body
+        ctx.beginPath();
+        ctx.arc(x,y,size,0,Math.PI*2);
+        ctx.fillStyle='rgba(200,0,0,0.85)';
+        ctx.fill();
+
+        // Spikes (5)
+        ctx.fillStyle='rgba(150,0,0,0.9)';
+        for(let a=0;a<Math.PI*2;a+=Math.PI/2.5){
+            const sx = x + Math.cos(a)*(size*0.9);
+            const sy = y + Math.sin(a)*(size*0.9);
+            const ex = x + Math.cos(a)*(size*1.6);
+            const ey = y + Math.sin(a)*(size*1.6);
+            ctx.beginPath();
+            ctx.moveTo(sx,sy);
+            ctx.lineTo(ex,ey);
+            ctx.lineTo(x + Math.cos(a+Math.PI/5)*(size*0.7),
+                       y + Math.sin(a+Math.PI/5)*(size*0.7));
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+
+    // ---- VIGNETTE -----------------------------------------------------------
+    const vignetteGrad=ctx.createRadialGradient(640,360,200,640,360,720);
+    vignetteGrad.addColorStop(0,'rgba(0,0,0,0)');
+    vignetteGrad.addColorStop(1,'rgba(0,0,0,0.6)');
+    ctx.fillStyle=vignetteGrad;
+    ctx.fillRect(0,0,1280,720);
+
+    // ---- GRAIN --------------------------------------------------------------
+    const grainRng = rngFromSeed(t*777);
+    for(let i=0;i<200;i++){
+        const gx = grainRng()*1280;
+        const gy = grainRng()*720;
+        const gsize = grainRng()*2+0.5;
+        const galpha = grainRng()*0.08;
+        ctx.fillStyle=`rgba(255,255,255,${galpha})`;
+        ctx.fillRect(gx,gy,gsize,gsize);
+    }
+
+    // ---- WORD REVEAL --------------------------------------------------------
+    window.__words.forEach(obj=>{
+        const progress = XV.clamp((t-obj.s)/(obj.e-obj.s),0,1);
+        obj._el.style.opacity = progress;
+    });
+
+    // ---- FADE IN / OUT -------------------------------------------------------
+    const fadeDiv=document.getElementById('fade');
+    const fadeIn = XV.fade(t,0.4);                         // 0→1 over first 0.4s
+    const fadeOut = XV.fade(window.__duration - t,0.4);   // 1→0 over last 0.4s
+    const opacity = Math.max(fadeIn, fadeOut);
+    fadeDiv.style.opacity = opacity;
+};
+</script>
+</body>
+</html>

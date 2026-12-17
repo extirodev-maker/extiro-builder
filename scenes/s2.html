@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<title>Extiro AI Portal</title>
+<style>
+    body{
+        margin:0;
+        width:1280px;
+        height:720px;
+        overflow:hidden;
+        background:#000;
+        font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;
+        position:relative;
+    }
+    #glCanvas{
+        position:absolute;
+        top:0;
+        left:0;
+        width:1280px;
+        height:720px;
+        display:block;
+    }
+    #fadeOverlay{
+        position:absolute;
+        top:0;
+        left:0;
+        width:1280px;
+        height:720px;
+        background:#000;
+        pointer-events:none;
+    }
+    #textOverlay{
+        position:absolute;
+        bottom:80px;
+        width:100%;
+        text-align:center;
+        color:#fff;
+        font-size:48px;
+        text-shadow:0 0 8px #000;
+        pointer-events:none;
+    }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script src="/node_modules/babylonjs/babylon.js"></script>
+<script src="/node_modules/chart.js/dist/chart.umd.js"></script>
+<script src="/node_modules/d3/dist/d3.min.js"></script>
+<script src="/node_modules/matter-js/build/matter.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------- Global narration data ----------
+window.__narration = "Tabhi aayi entry Extiro AI ki! Ek naye super-power assistant ki tarah.";
+window.__duration = 7.0; // seconds
+
+// word timings (approximate, deterministic)
+window.__words = [
+  {w:"Tabhi", s:0.3, e:0.8},
+  {w:"aayi", s:0.8, e:1.2},
+  {w:"entry", s:1.2, e:1.7},
+  {w:"Extiro", s:1.7, e:2.2},
+  {w:"AI", s:2.2, e:2.6},
+  {w:"ki!", s:2.6, e:3.0},
+  {w:"Ek", s:3.2, e:3.5},
+  {w:"naye", s:3.5, e:4.0},
+  {w:"super-power", s:4.0, e:4.6},
+  {w:"assistant", s:4.6, e:5.2},
+  {w:"ki", s:5.2, e:5.5},
+  {w:"tarah.", s:5.5, e:6.0}
+];
+
+// ---------- Canvas & Renderer ----------
+const canvas = document.getElementById('glCanvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, preserveDrawingBuffer:true});
+renderer.setSize(1280,720);
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+// ---------- Composer (bloom) ----------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera()));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280,720), 1.2, 0.4, 0.85);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// ---------- Scene ----------
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x000020, 0.015);
+
+// Environment
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+pmremGenerator.compileEquirectangularShader();
+scene.environment = new THREE.RoomEnvironment(pmremGenerator).texture;
+
+// Camera
+const camera = new THREE.PerspectiveCamera(45, 1280/720, 0.1, 200);
+camera.position.set(0,2,8);
+camera.lookAt(0,0,0);
+
+// Lights
+const dirLight = new THREE.DirectionalLight(0xffffff, 2);
+dirLight.position.set(5,10,5);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+scene.add(dirLight);
+scene.add(new THREE.AmbientLight(0x404040,0.8));
+
+// ---------- Portal (glowing ring) ----------
+const portalGeometry = new THREE.TorusKnotGeometry(1,0.2,200,32);
+const portalMaterial = new THREE.MeshPhysicalMaterial({
+    color:0x00eaff,
+    emissive:0x00eaff,
+    emissiveIntensity:0,
+    metalness:0.5,
+    roughness:0.2,
+    clearcoat:1,
+    clearcoatRoughness:0.1,
+    transmission:0.5,
+    transparent:true,
+    side:THREE.DoubleSide
+});
+const portal = new THREE.Mesh(portalGeometry, portalMaterial);
+portal.castShadow = true;
+portal.receiveShadow = false;
+portal.scale.set(0.001,0.001,0.001);
+scene.add(portal);
+
+// ---------- Particle system ----------
+const PARTICLE_COUNT = 800;
+const particleGeometry = new THREE.BufferGeometry();
+const positions = new Float32Array(PARTICLE_COUNT*3);
+const rng = XV.rng(12345);
+for(let i=0;i<PARTICLE_COUNT;i++){
+    const r = XV.lerp(1.2,2.5, rng());
+    const theta = XV.lerp(0,Math.PI*2, rng());
+    const phi = XV.lerp(0, Math.PI, rng());
+    const x = r * Math.sin(phi) * Math.cos(theta);
+    const y = r * Math.cos(phi);
+    const z = r * Math.sin(phi) * Math.sin(theta);
+    positions[i*3] = x;
+    positions[i*3+1] = y;
+    positions[i*3+2] = z;
+}
+particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions,3));
+const particleMaterial = new THREE.PointsMaterial({
+    color:0x00eaff,
+    size:0.04,
+    sizeAttenuation:true,
+    transparent:true,
+    opacity:0.8,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending
+});
+const particles = new THREE.Points(particleGeometry, particleMaterial);
+scene.add(particles);
+
+// ---------- Text overlay ----------
+const textDiv = document.getElementById('textOverlay');
+const tl = gsap.timeline({paused:true});
+window.__words.forEach(wordObj=>{
+    const span = document.createElement('span');
+    span.textContent = wordObj.w + " ";
+    span.style.opacity = 0;
+    textDiv.appendChild(span);
+    tl.to(span, {opacity:1, duration:0.2, ease:"power2.out"}, wordObj.s);
+    tl.to(span, {opacity:0, duration:0.2, ease:"power2.in"}, wordObj.e);
+});
+
+// ---------- Fade overlay ----------
+const fadeDiv = document.getElementById('fadeOverlay');
+
+// ---------- Seek function ----------
+window.__seek = function(t){
+    // clamp t
+    t = Math.max(0, Math.min(window.__duration, t));
+
+    // ---- Fade in/out ----
+    let fadeOpacity = 0;
+    if(t < 0.4){
+        fadeOpacity = 1 - (t/0.4);
+    }else if(t > window.__duration - 0.4){
+        fadeOpacity = (t - (window.__duration-0.4))/0.4;
+    }else{
+        fadeOpacity = 0;
+    }
+    fadeDiv.style.opacity = fadeOpacity;
+
+    // ---- Camera orbit ----
+    const orbitAngle = XV.lerp(0, Math.PI*2, t/window.__duration);
+    const radius = 8;
+    camera.position.set(
+        Math.cos(orbitAngle)*radius,
+        2.5,
+        Math.sin(orbitAngle)*radius
+    );
+    camera.lookAt(0,0,0);
+
+    // ---- Portal animation (scale & emissive) ----
+    // Portal opens between 0.5s and 2.5s
+    const openStart = 0.5;
+    const openEnd = 2.5;
+    let portalProgress = XV.clamp((t - openStart)/(openEnd - openStart),0,1);
+    portalProgress = XV.E(portalProgress); // ease
+    const scaleVal = XV.lerp(0.001,1, portalProgress);
+    portal.scale.set(scaleVal,scaleVal,scaleVal);
+    portalMaterial.emissiveIntensity = XV.lerp(0,2, portalProgress);
+
+    // ---- Particle rotation ----
+    const rotSpeed = 0.4; // rad/s
+    particles.rotation.y = rotSpeed * t;
+
+    // ---- Update GSAP timeline ----
+    tl.time(t);
+
+    // ---- Render ----
+    composer.passes[0].scene = scene;
+    composer.passes[0].camera = camera;
+    composer.render();
+};
+
+// Initial render at t=0 for static screenshot
+window.__seek(0);
+</script>
+</head>
+<body>
+<canvas id="glCanvas"></canvas>
+<div id="fadeOverlay"></div>
+<div id="textOverlay"></div>
+</body>
+</html>
