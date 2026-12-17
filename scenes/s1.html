@@ -1,0 +1,345 @@
+<html><head><meta charset="utf-8">
+<script src="../xv.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap');
+body{margin:0;width:1280px;height:720px;overflow:hidden;background:#050508;font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;}
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+window.__duration = 5.0;
+window.__narration = "Aur aap jo yeh video dekh rahe hain, yeh bhi Extiro AI ke dwara hi banaya gaya hai!";
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const D = window.__duration;
+
+// Generate deterministic particles
+const rng = new XV.Rng(42);
+const particles = [];
+for(let i=0; i<60; i++) {
+    particles.push({
+        x: rng.next(0, 1280),
+        y: rng.next(0, 720),
+        r: rng.next(1, 3.5),
+        alpha: rng.next(0.2, 0.7),
+        speedY: rng.next(-20, -60),
+        speedX: rng.next(-10, 10),
+        pulse: rng.next(0, Math.PI * 2)
+    });
+}
+
+window.__seek = function(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+    
+    // Camera movement
+    const cam = XV.camera(t, D, { zoom: 1.02, x: 0, y: 0 });
+    ctx.save();
+    ctx.translate(cam.x, cam.y);
+    ctx.scale(cam.zoom, cam.zoom);
+
+    // Background Gradient (Deep futuristic purple/indigo)
+    const bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 900);
+    bgGrad.addColorStop(0, '#151030');
+    bgGrad.addColorStop(0.6, '#080614');
+    bgGrad.addColorStop(1, '#020106');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Background grid lines (Perspective / Tech aura)
+    ctx.strokeStyle = 'rgba(100, 140, 255, 0.05)';
+    ctx.lineWidth = 1.5;
+    for(let i = -5; i <= 5; i++) {
+        let xOffset = i * 140 + (t * 20) % 140;
+        ctx.beginPath();
+        ctx.moveTo(640 + xOffset * 3, 360);
+        ctx.lineTo(640 + i * 350, 720);
+        ctx.stroke();
+    }
+
+    // Particles (Floating AI dust)
+    particles.forEach((p, idx) => {
+        let px = (p.x + t * p.speedX + 1280) % 1280;
+        let py = (p.y + t * p.speedY + 720) % 720;
+        let alpha = p.alpha * (0.5 + 0.5 * Math.sin(t * 3 + p.pulse));
+        
+        ctx.fillStyle = `rgba(130, 200, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // --- ANIMATED BOY (Proud & Gesturing) ---
+    const boyIn = XV.tw(t, 0, 0.6, 150, 0, XV.E.backOut);
+    const floatY = Math.sin(t * 2) * 6;
+    
+    ctx.save();
+    ctx.translate(280 + boyIn, 390 + floatY); // Left side position
+
+    // Drop Shadow for Boy
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 230, 90, 20, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Body / Hoodie (Modern cyan/teal theme)
+    const bodyGrad = ctx.createLinearGradient(-80, 50, 80, 220);
+    bodyGrad.addColorStop(0, '#0ea5e9');
+    bodyGrad.addColorStop(1, '#0369a1');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 80);
+    ctx.bezierTo(-90, 90, -110, 180, -110, 230);
+    ctx.lineTo(110, 230);
+    ctx.bezierTo(110, 180, 90, 90, 0, 80);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hoodie collar / details
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-35, 95);
+    ctx.lineTo(0, 130);
+    ctx.lineTo(35, 95);
+    ctx.stroke();
+
+    // Neck
+    ctx.fillStyle = '#fbcfe8';
+    ctx.fillRect(-18, 50, 36, 40);
+
+    // Head / Face
+    const skinGrad = ctx.createRadialGradient(-5, 5, 5, 0, 0, 65);
+    skinGrad.addColorStop(0, '#fed7aa');
+    skinGrad.addColorStop(1, '#fdba74');
+    ctx.fillStyle = skinGrad;
+    ctx.beginPath();
+    ctx.arc(0, -10, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair (Stylish dark blue/black anime style)
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(0, -18, 63, Math.PI, Math.PI * 2);
+    ctx.bezierTo(65, -15, 70, 20, 55, 10);
+    ctx.bezierTo(45, -5, 30, -50, 0, -55);
+    ctx.bezierTo(-30, -50, -45, -5, -55, 10);
+    ctx.bezierTo(-70, 20, -65, -15, -63, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Confident Smile (Arc)
+    ctx.strokeStyle = '#9a3412';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 15, 18, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // Sparkle in eyes (Happy/Proud look)
+    ctx.fillStyle = '#0f172a';
+    // Left eye
+    ctx.beginPath();
+    ctx.arc(-22, -2, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-24, -4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Right eye
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(22, -2, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(20, -4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rosy Cheeks
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+    ctx.beginPath();
+    ctx.arc(-30, 12, 10, 0, Math.PI * 2);
+    ctx.arc(30, 12, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gesturing Arm pointing towards the Extiro AI logo on the right
+    const armRot = XV.tw(t, 0.3, 0.9, 0, -0.35, XV.E.backOut);
+    ctx.save();
+    ctx.translate(75, 110);
+    ctx.rotate(armRot);
+    
+    // Sleeve
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.roundRect(0, -20, 90, 45, 20);
+    ctx.fill();
+    
+    // Hand
+    ctx.fillStyle = '#fdba74';
+    ctx.beginPath();
+    ctx.arc(90, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.restore();
+    ctx.restore(); // restore boy context
+
+
+    // --- EXTIRO AI LOGO & PRESENTATION HOLOGRAM (Right side) ---
+    const logoScale = XV.tw(t, 0.4, 1.0, 0, 1, XV.E.elasticOut);
+    const logoAlpha = XV.prog(t, 0.3, 0.7);
+
+    ctx.save();
+    ctx.translate(900, 310);
+    ctx.scale(logoScale, logoScale);
+    ctx.globalAlpha = logoAlpha;
+
+    // Holographic Platform / Glow beneath logo
+    const holoGrad = ctx.createRadialGradient(0, 150, 10, 0, 150, 180);
+    holoGrad.addColorStop(0, 'rgba(14, 165, 233, 0.4)');
+    holoGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = holoGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 150, 180, 50, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer spinning tech rings
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 15]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 130 + Math.sin(t*3)*5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Glowing AI Diamond / Core Icon
+    ctx.save();
+    let pulseGlow = 15 + Math.sin(t * 4) * 5;
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = pulseGlow * 2;
+
+    const coreGrad = ctx.createLinearGradient(-60, -60, 60, 60);
+    coreGrad.addColorStop(0, '#38bdf8');
+    coreGrad.addColorStop(0.5, '#6366f1');
+    coreGrad.addColorStop(1, '#a855f7');
+    
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -75);
+    ctx.lineTo(75, 0);
+    ctx.lineTo(0, 75);
+    ctx.lineTo(-75, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner bright diamond
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -40);
+    ctx.lineTo(40, 0);
+    ctx.lineTo(0, 40);
+    ctx.lineTo(-40, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Extiro AI Text Typography
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 48px "Noto Sans", sans-serif';
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.8)';
+    ctx.shadowBlur = 15;
+    ctx.fillText('EXTIRO AI', 0, 125);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '700 18px "Noto Sans", sans-serif';
+    ctx.shadowBlur = 8;
+    ctx.fillText('NEXT-GEN CREATIVE INTELLIGENCE', 0, 160);
+
+    ctx.restore(); // restore logo context
+
+
+    // --- TYPOGRAPHY / NARRATION SUBTITLE ---
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 10;
+    ctx.textAlign = 'center';
+    ctx.font = '700 32px "Noto Sans Devanagari", sans-serif';
+
+    const wordsData = [
+        { text: "Aur", start: 0.3, end: 0.6 },
+        { text: "aap", start: 0.6, end: 0.9 },
+        { text: "jo", start: 0.9, end: 1.1 },
+        { text: "yeh", start: 1.1, end: 1.3 },
+        { text: "video", start: 1.3, end: 1.7 },
+        { text: "dekh", start: 1.7, end: 2.1 },
+        { text: "rahe", start: 2.1, end: 2.4 },
+        { text: "hain,", start: 2.4, end: 2.7 },
+        { text: "yeh", start: 2.9, end: 3.1 },
+        { text: "bhi", start: 3.1, end: 3.3 },
+        { text: "Extiro", start: 3.3, end: 3.8, highlight: true },
+        { text: "AI", start: 3.8, end: 4.1, highlight: true },
+        { text: "ke", start: 4.1, end: 4.3 },
+        { text: "dwara", start: 4.3, end: 4.6 },
+        { text: "hi", start: 4.6, end: 4.7 },
+        { text: "banaya", start: 4.7, end: 5.0 }
+    ];
+
+    // Render subtitles cleanly centered at bottom
+    let currentTextWords = XV.words(window.__narration, t, 0.3, 5.0);
+    // Draw subtitle background pill
+    ctx.fillStyle = 'rgba(5, 5, 15, 0.75)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+    ctx.lineWidth = 1.5;
+    
+    // Calculate approximate text width for pill
+    ctx.font = '700 28px "Noto Sans Devanagari", sans-serif';
+    const textMetric = ctx.measureText(currentTextWords);
+    const pillW = textMetric.width + 80;
+    const pillH = 64;
+    const pillX = 640 - pillW / 2;
+    const pillY = 610;
+
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 32);
+    ctx.fill();
+    ctx.stroke();
+
+    // Render words with highlight on Extiro AI
+    let cursorX = 640 - textMetric.width / 2;
+    
+    wordsData.forEach(w => {
+        if (t >= w.start) {
+            let wordAlpha = XV.prog(t, w.start, w.start + 0.15);
+            ctx.save();
+            ctx.globalAlpha = wordAlpha;
+            
+            if (w.highlight) {
+                ctx.fillStyle = '#38bdf8';
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 12;
+            } else {
+                ctx.fillStyle = '#f8fafc';
+            }
+            
+            ctx.textAlign = 'left';
+            ctx.fillText(w.text + " ", cursorX, pillY + 42);
+            cursorX += ctx.measureText(w.text + " ").width;
+            ctx.restore();
+        }
+    });
+
+    ctx.restore(); // restore subtitle context
+
+    ctx.restore(); // restore camera context
+
+    // Post-processing overlays
+    XV.vignette(ctx, 1280, 720);
+    XV.grain(ctx, 1280, 720, t);
+    XV.fade(t, D);
+};
+</script>
+</body>
+</html>
