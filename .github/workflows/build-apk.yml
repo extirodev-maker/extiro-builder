@@ -2,81 +2,85 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
     env:
-      APP_NAME: "SmartCalc"
-      APP_PKG: "com.extiro.smartcalc"
+      APP_NAME: "Extiro Strike"
+      APP_PKG: "com.extiro.extirostrike"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - name: Create android folder
+          persist-credentials: false
+      - name: Godot + Android setup
         run: |
-          NAME=$(grep -m1 '^name:' pubspec.yaml | awk '{print $2}')
-          flutter create . --platforms=android --project-name $NAME --org com.extiro
-      - name: Apply app name, package and permissions
+          mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/ 2>/dev/null || true
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          godot -v -e --quit --headless || true
+          {
+            echo '[gd_resource type="EditorSettings" format=3]'
+            echo '[resource]'
+            echo 'export/android/android_sdk_path = "/usr/lib/android-sdk"'
+            echo "export/android/debug_keystore = \"$HOME/debug.keystore\""
+            echo 'export/android/debug_keystore_user = "androiddebugkey"'
+            echo 'export/android/debug_keystore_pass = "android"'
+            echo 'export/android/force_system_user = false'
+            echo 'export/android/shutdown_adb_on_exit = true'
+          } > ~/.config/godot/editor_settings-4.3.tres
+      - name: Export preset (server banata hai)
         run: |
-          G=$(ls android/app/build.gradle.kts android/app/build.gradle 2>/dev/null | head -1)
-          OLD=$(grep -m1 -oE 'namespace[ =]+"[^"]+"' $G | grep -oE '"[^"]+"' | tr -d '"')
-          [ -n "$OLD" ] || { echo "namespace not found in $G"; exit 1; }
-          echo "package: $OLD -> $APP_PKG"
-          sed -i "s/$OLD/$APP_PKG/g" $G
-          KT=$(find android/app/src/main -name 'MainActivity.*' | head -1)
-          ROOT=$(dirname $KT | sed -E 's#/(kotlin|java)/.*#/\1#')
-          sed -i "s/^package .*/package $APP_PKG/" $KT
-          NEWDIR=$ROOT/$(echo $APP_PKG | tr . /)
-          mkdir -p $NEWDIR
-          [ "$(dirname $KT)" = "$NEWDIR" ] || mv $KT $NEWDIR/
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i "s|android:label=\"[^\"]*\"|android:label=\"$APP_NAME\"|" $M
-      - name: Add permissions
+          NAME=$(printf '%s' "$APP_NAME" | tr -cd 'A-Za-z0-9 ')
+          cat > export_presets.cfg <<EOP
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=".extiro/*, .github/*"
+          export_path=""
+          script_export_mode=2
+
+          [preset.0.options]
+          gradle_build/use_gradle_build=false
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          version/code=1
+          version/name="1.0"
+          package/unique_name="$APP_PKG"
+          package/name="${NAME:-Game}"
+          package/signed=true
+          screen/immersive_mode=true
+          EOP
+          sed -i 's/^          //' export_presets.cfg
+      - name: Import aur APK export
         run: |
-          M=android/app/src/main/AndroidManifest.xml
-          add_perm() {
-            grep -q "android.permission.$1\"" $M || { echo "permission: $1"; sed -i "s|<application|<uses-permission android:name=\"android.permission.$1\"/>\n    <application|" $M; }
-          }
-          has() { grep -qE "^[[:space:]]+($1)[[:space:]]*:" pubspec.yaml; }
-          add_perm INTERNET
-          if has "connectivity_plus|network_info_plus"; then add_perm ACCESS_NETWORK_STATE; add_perm ACCESS_WIFI_STATE; fi
-          if has "geolocator|location"; then add_perm ACCESS_FINE_LOCATION; add_perm ACCESS_COARSE_LOCATION; fi
-          if has "camera|image_picker|mobile_scanner|qr_code_scanner|flutter_barcode_scanner"; then add_perm CAMERA; fi
-          if has "record|speech_to_text|flutter_sound|audio_waveforms|flutter_webrtc"; then add_perm RECORD_AUDIO; add_perm MODIFY_AUDIO_SETTINGS; fi
-          if has "flutter_local_notifications|awesome_notifications|firebase_messaging"; then add_perm POST_NOTIFICATIONS; add_perm VIBRATE; fi
-          if has "vibration|vibrate"; then add_perm VIBRATE; fi
-          if has "wakelock|wakelock_plus"; then add_perm WAKE_LOCK; fi
-          if has "flutter_foreground_task|flutter_background_service"; then add_perm FOREGROUND_SERVICE; add_perm WAKE_LOCK; fi
-          if has "local_auth"; then add_perm USE_BIOMETRIC; fi
-          if has "flutter_contacts|contacts_service|fast_contacts"; then add_perm READ_CONTACTS; fi
-          if has "flutter_phone_direct_caller"; then add_perm CALL_PHONE; fi
-          if has "flutter_blue_plus|flutter_blue|flutter_reactive_ble"; then add_perm BLUETOOTH; add_perm BLUETOOTH_ADMIN; add_perm BLUETOOTH_SCAN; add_perm BLUETOOTH_CONNECT; add_perm ACCESS_FINE_LOCATION; fi
-          if has "photo_manager|gallery_saver|saver_gallery|image_gallery_saver"; then add_perm READ_MEDIA_IMAGES; add_perm READ_MEDIA_VIDEO; add_perm READ_EXTERNAL_STORAGE; add_perm WRITE_EXTERNAL_STORAGE; fi
-          if [ -f android_permissions.txt ]; then
-            while read -r P; do
-              P=$(echo "$P" | tr -d '\r' | sed 's/^android\.permission\.//' | tr -cd 'A-Za-z0-9_')
-              [ -n "$P" ] && add_perm "$P"
-            done < android_permissions.txt || true
-          fi
-          echo "--- final permissions ---"
-          grep "uses-permission" $M || true
-      - run: flutter pub get
-      - name: Launcher icon
-        run: |
-          if [ -f .extiro/logo.png ]; then
-            flutter pub add --dev flutter_launcher_icons
-            printf 'flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: ".extiro/logo.png"\n' > flutter_launcher_icons.yaml
-            dart run flutter_launcher_icons
-          fi
-      - run: flutter build apk --release --target-platform android-arm,android-arm64
+          godot --headless --import || true
+          mkdir -p out
+          godot --headless --verbose --export-debug "Android" "$PWD/out/app.apk" 2>&1 | tee /tmp/godot.log
+          test -s out/app.apk
       - uses: actions/upload-artifact@v4
         with:
           name: app-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: out/app.apk
           compression-level: 0
+          retention-days: 2
+      - name: Package full source
+        if: always()
+        run: |
+          mkdir -p /tmp/src
+          rsync -a --exclude='/out' --exclude='/.godot' --exclude='/.git' --exclude='/.github' --exclude='/.extiro' ./ /tmp/src/ || cp -r . /tmp/src/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-source
+          path: /tmp/src
+          include-hidden-files: true
+          retention-days: 2
