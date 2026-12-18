@@ -1,172 +1,152 @@
 name: EXTIRO AI - Godot Game Builder
 
 on:
-workflow_dispatch:
-inputs:
-project_path:
-description: "Godot project directory"
-required: true
-default: "games/my-game"
-export_apk:
-description: "Export Android APK"
-type: boolean
-default: true
+  workflow_dispatch:
+    inputs:
+      project_path:
+        description: "Godot project directory"
+        required: true
+        type: string
+        default: "games/my-game"
+      export_apk:
+        description: "Export Android APK"
+        type: boolean
+        default: true
 
-push:
-paths:
-- "games/**"
+  push:
+    paths:
+      - "games/**"
 
 permissions:
-contents: read
+  contents: read
 
 concurrency:
-group: godot-${{ github.ref }}
-cancel-in-progress: true
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  godot-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
 
-godot-build:
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-runs-on: ubuntu-latest
-timeout-minutes: 60
+      - name: Setup Godot Engine
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.6.1
+          use-dotnet: false
 
-steps:
+      - name: Check Godot
+        run: godot --version
 
-  # 1. Checkout
-  - name: Checkout Repository
-    uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
 
-  # 2. Install Godot
-  - name: Setup Godot Engine
-    uses: chickensoft-games/setup-godot@v2
-    with:
-      version: 4.6.1
-      use-dotnet: false
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-  # 3. Verify Engine
-  - name: Check Godot
-    run: |
-      godot --version
-      godot --help
+      - name: Install Android Components
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-  # 4. Java Setup
-  - name: Setup Java
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: "17"
+      - name: Set Project Path
+        id: project
+        env:
+          PROJECT_PATH: ${{ inputs.project_path || 'games/my-game' }}
+        run: |
+          echo "path=$PROJECT_PATH" >> $GITHUB_OUTPUT
 
-  # 5. Android SDK
-  - name: Setup Android SDK
-    uses: android-actions/setup-android@v3
+      - name: Check Project Files
+        run: |
+          test -f "${{ steps.project.outputs.path }}/project.godot"
+          test -f "${{ steps.project.outputs.path }}/export_presets.cfg"
+          echo "Godot project verified"
 
-  # 6. Install Android Components
-  - name: Install Android Components
-    run: |
-      sdkmanager --install \
-        "platform-tools" \
-        "platforms;android-35" \
-        "build-tools;35.0.0"
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot
+          key: godot-4.6.1-${{ runner.os }}
 
-  # 7. Project Path
-  - name: Set Project Path
-    id: project
-    run: |
-      echo "path=${{ inputs.project_path || 'games/my-game' }}" >> $GITHUB_OUTPUT
+      - name: Import Project
+        run: |
+          godot --headless \
+            --editor \
+            --path "${{ steps.project.outputs.path }}" \
+            --quit
 
-  # 8. Check Project
-  - name: Check Project Files
-    run: |
-      test -f "${{ steps.project.outputs.path }}/project.godot"
-      echo "Godot project found"
+      - name: Validate Project
+        run: |
+          godot --headless \
+            --path "${{ steps.project.outputs.path }}" \
+            --editor \
+            --quit
 
-  # 9. Cache Godot
-  - name: Cache Godot Data
-    uses: actions/cache@v4
-    with:
-      path: |
-        ~/.cache/godot
-        ~/.local/share/godot
-      key: godot-${{ runner.os }}-4.6.1
+      - name: Install Android Export Templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.6.1.stable
 
-  # 10. Import Project
-  - name: Import Godot Project
-    run: |
-      godot --headless \
-        --editor \
-        --path "${{ steps.project.outputs.path }}" \
-        --quit
+          curl -fL \
+            "https://github.com/godotengine/godot/releases/download/4.6.1-stable/Godot_v4.6.1-stable_export_templates.tpz" \
+            -o templates.tpz
 
-  # 11. Validate Scripts
-  - name: Validate Godot Project
-    run: |
-      godot --headless \
-        --path "${{ steps.project.outputs.path }}" \
-        --editor \
-        --quit
+          mkdir -p template_temp
+          unzip -q templates.tpz -d template_temp
 
-  # 12. Install Android Export Templates
-  - name: Install Export Templates
-    run: |
-      VERSION=$(godot --version | cut -d. -f1-3)
-      mkdir -p ~/.local/share/godot/export_templates/$VERSION.stable
+          cp template_temp/templates/android_debug.apk \
+            ~/.local/share/godot/export_templates/4.6.1.stable/
 
-      curl -L \
-        "https://github.com/godotengine/godot/releases/download/4.6.1-stable/Godot_v4.6.1-stable_export_templates.tpz" \
-        -o templates.tpz
+          cp template_temp/templates/android_release.apk \
+            ~/.local/share/godot/export_templates/4.6.1.stable/
 
-      mkdir -p template_temp
-      unzip -q templates.tpz -d template_temp
+          cp template_temp/templates/version.txt \
+            ~/.local/share/godot/export_templates/4.6.1.stable/
 
-      cp template_temp/templates/android_debug.apk \
-        ~/.local/share/godot/export_templates/$VERSION.stable/
+      - name: Configure Android Environment
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
 
-      cp template_temp/templates/android_release.apk \
-        ~/.local/share/godot/export_templates/$VERSION.stable/
+      - name: Export Android APK
+        if: ${{ inputs.export_apk != false }}
+        run: |
+          mkdir -p output
 
-      cp template_temp/templates/version.txt \
-        ~/.local/share/godot/export_templates/$VERSION.stable/
+          godot --headless \
+            --path "${{ steps.project.outputs.path }}" \
+            --export-debug "Android" \
+            "$GITHUB_WORKSPACE/output/EXTIRO_GAME.apk"
 
-  # 13. Configure Android
-  - name: Configure Android Environment
-    run: |
-      echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-      echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
+      - name: Verify APK
+        if: ${{ inputs.export_apk != false }}
+        run: |
+          test -s output/EXTIRO_GAME.apk
+          ls -lh output/EXTIRO_GAME.apk
 
-  # 14. APK Export
-  - name: Export Android APK
-    if: ${{ inputs.export_apk != false }}
-    run: |
-      mkdir -p output
+      - name: Upload APK
+        if: ${{ inputs.export_apk != false }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: EXTIRO-GAME-APK
+          path: output/EXTIRO_GAME.apk
+          retention-days: 7
 
-      godot --headless \
-        --path "${{ steps.project.outputs.path }}" \
-        --export-debug "Android" \
-        output/EXTIRO_GAME.apk
-
-  # 15. Check APK
-  - name: Verify APK
-    if: ${{ inputs.export_apk != false }}
-    run: |
-      test -s output/EXTIRO_GAME.apk
-      ls -lh output/EXTIRO_GAME.apk
-
-  # 16. Upload APK
-  - name: Upload APK
-    if: ${{ inputs.export_apk != false }}
-    uses: actions/upload-artifact@v4
-    with:
-      name: EXTIRO-GAME-APK
-      path: output/EXTIRO_GAME.apk
-      retention-days: 7
-
-  # 17. Upload Project Logs
-  - name: Upload Build Logs
-    if: always()
-    uses: actions/upload-artifact@v4
-    with:
-      name: EXTIRO-GODOT-LOGS
-      path: |
-        ${{ steps.project.outputs.path }}/
-      if-no-files-found: ignore
-      retention-days: 3
+      - name: Upload Build Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EXTIRO-GODOT-LOGS
+          path: |
+            ${{ steps.project.outputs.path }}/
+          if-no-files-found: ignore
+          retention-days: 3
