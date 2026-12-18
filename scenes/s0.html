@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background-color: #030308;
+  font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  user-select: none;
+}
+#canvas-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+}
+canvas {
+  display: block;
+}
+#ui-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  box-sizing: border-box;
+  padding-bottom: 60px;
+}
+.subtitle-box {
+  background: rgba(5, 5, 15, 0.75);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 242, 254, 0.3);
+  padding: 16px 32px;
+  border-radius: 12px;
+  max-width: 1100px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 242, 254, 0.15);
+}
+.word {
+  display: inline-block;
+  font-size: 32px;
+  font-weight: 600;
+  color: #64748b;
+  margin: 0 4px;
+  transition: color 0.15s ease, text-shadow 0.15s ease, transform 0.15s ease;
+}
+.word.active {
+  color: #ffffff;
+  text-shadow: 0 0 12px rgba(0, 242, 254, 0.8), 0 0 25px rgba(0, 242, 254, 0.4);
+  transform: translateY(-2px);
+}
+#fade-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  background: #000000;
+  pointer-events: none;
+  opacity: 1;
+  z-index: 100;
+}
+</style>
+<script src="/xv.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="ui-overlay">
+  <div class="subtitle-box" id="subtitle-container"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const narrationText = "Milie Extiro AI se, jo aapke mobile ke andar hi ek advanced coding aur development companion hai.";
+window.__narration = narrationText;
+window.__duration = 6.0;
+window.__words = XV.words(narrationText, 0.3);
+
+// Setup Subtitles
+const subContainer = document.getElementById('subtitle-container');
+window.__words.forEach(wordObj => {
+  const span = document.createElement('span');
+  span.className = 'word';
+  span.innerText = wordObj.w;
+  span.id = 'word-' + wordObj.i;
+  subContainer.appendChild(span);
+});
+
+// Three.js Scene Setup (Low-res buffer for CPU performance)
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(640, 360, false);
+renderer.domElement.style.width = '1280px';
+renderer.domElement.style.height = '720px';
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x030308, 0.035);
+
+const camera = new THREE.PerspectiveCamera(45, 1280 / 720, 0.1, 100);
+camera.position.set(0, 0, 14);
+
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0x00f2fe, 3.5);
+dirLight.position.set(5, 10, 7);
+dirLight.castShadow = true;
+scene.add(dirLight);
+
+const backLight = new THREE.PointLight(0x7f00ff, 5, 20);
+backLight.position.set(-5, -3, -5);
+scene.add(backLight);
+
+const cyanPoint = new THREE.PointLight(0x00f2fe, 4, 15);
+cyanPoint.position.set(0, 3, 4);
+scene.add(cyanPoint);
+
+// Materials
+const glassMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0x0a1128,
+  metalness: 0.2,
+  roughness: 0.1,
+  transmission: 0.85,
+  thickness: 1.2,
+  transparent: true,
+  opacity: 0.9,
+  reflectivity: 0.9,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.1,
+  side: THREE.DoubleSide
+});
+
+const neonCyanMat = new THREE.MeshBasicMaterial({
+  color: 0x00f2fe,
+  wireframe: true
+});
+
+const coreMaterial = new THREE.MeshStandardMaterial({
+  color: 0x7f00ff,
+  emissive: 0x4300ff,
+  emissiveIntensity: 0.8,
+  roughness: 0.2,
+  metalness: 0.8
+});
+
+// 1. Mobile Phone (Code Screen State)
+const phoneGroup = new THREE.Group();
+scene.add(phoneGroup);
+
+const phoneBodyGeom = new THREE.BoxGeometry(4.2, 8.2, 0.4);
+const phoneBodyMat = new THREE.MeshStandardMaterial({
+  color: 0x111318,
+  metalness: 0.9,
+  roughness: 0.2
+});
+const phoneBody = new THREE.Mesh(phoneBodyGeom, phoneBodyMat);
+phoneGroup.add(phoneBody);
+
+// Canvas texture for Code Screen
+const canvas2D = document.createElement('canvas');
+canvas2D.width = 512;
+canvas2D.height = 1024;
+const ctx = canvas2D.getContext('2d');
+const codeTexture = new THREE.CanvasTexture(canvas2D);
+codeTexture.generateMipmaps = true;
+
+const screenGeom = new THREE.PlaneGeometry(3.9, 7.8);
+const screenMat = new THREE.MeshBasicMaterial({
+  map: codeTexture,
+  transparent: true
+});
+const phoneScreen = new THREE.Mesh(screenGeom, screenMat);
+phoneScreen.position.z = 0.21;
+phoneGroup.add(phoneScreen);
+
+// Function to draw animated code on canvas based on time 't'
+function updateCodeTexture(t) {
+  ctx.fillStyle = '#05050a';
+  ctx.fillRect(0, 0, 512, 1024);
+
+  // Status Bar
+  ctx.fillStyle = '#00f2fe';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('EXTIRO_OS v2.4 // AI_CORE', 30, 50);
+
+  ctx.strokeStyle = 'rgba(0, 242, 254, 0.3)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(30, 70);
+  ctx.lineTo(482, 70);
+  ctx.stroke();
+
+  // Code lines simulation
+  const codeLines = [
+    { c: '#00f2fe', t: 'import { ExtiroAI } from "@extiro/core";' },
+    { c: '#a855f7', t: 'async function initializeAI() {' },
+    { c: '#cbd5e1', t: '  const neural = await Extiro.connect({ ' },
+    { c: '#38bdf8', t: '    device: "mobile", ' },
+    { c: '#38bdf8', t: '    mode: "quantum-stream"' },
+    { c: '#cbd5e1', t: '  });' },
+    { c: '#a855f7', t: '  return neural.optimize();' },
+    { c: '#a855f7', t: '}' },
+    { c: '#00f2fe', t: '' },
+    { c: '#00f2fe', t: '// Executing Neural Bridge...' },
+    { c: '#34d399', t: '> AI Companion active & secure.' },
+    { c: '#34d399', t: '> Latency: 0.4ms [NEURAL_OK]' },
+    { c: '#cbd5e1', t: 'const companion = new ExtiroAI();' },
+    { c: '#cbd5e1', t: 'companion.deployToEdge();' }
+  ];
+
+  ctx.font = '20px monospace';
+  let y = 120;
+  const progressLines = Math.floor(XV.clamp(t * 5, 0, codeLines.length));
+  
+  for(let i = 0; i < progressLines; i++) {
+    ctx.fillStyle = codeLines[i].c;
+    ctx.fillText(codeLines[i].t, 30, y);
+    y += 35;
+  }
+
+  // Glowing Matrix effect at bottom
+  ctx.fillStyle = 'rgba(0, 242, 254, 0.8)';
+  ctx.fillRect(30, 650, Math.min(450, t * 150), 6);
+
+  codeTexture.needsUpdate = true;
+}
+
+// 2. Holographic Extiro Logo (Transformation Target)
+const logoGroup = new THREE.Group();
+scene.add(logoGroup);
+
+// Outer Ring
+const ringGeom = new THREE.TorusGeometry(2.4, 0.08, 16, 64);
+const ringMesh = new THREE.Mesh(ringGeom, neonCyanMat);
+logoGroup.add(ringMesh);
+
+// Inner Dodecahedron Core
+const coreGeom = new THREE.IcosahedronGeometry(1.4, 0);
+const coreMesh = new THREE.Mesh(coreGeom, glassMaterial);
+logoGroup.add(coreMesh);
+
+const coreWire = new THREE.Mesh(coreGeom, new THREE.MeshBasicMaterial({ color: 0x00f2fe, wireframe: true, transparent: true, opacity: 0.3 }));
+coreWire.scale.set(1.05, 1.05, 1.05);
+logoGroup.add(coreWire);
+
+// Floating Particle Ring around logo
+const particleCount = 120;
+const particleGeometry = new THREE.BufferGeometry();
+const particlePositions = new Float32Array(particleCount * 3);
+for(let i = 0; i < particleCount * 3; i += 3) {
+  const theta = XV.rng(i) * Math.PI * 2;
+  const r = 3.0 + XV.rng(i+1) * 0.8;
+  particlePositions[i] = Math.cos(theta) * r;
+  particlePositions[i+1] = (XV.rng(i+2) - 0.5) * 2;
+  particlePositions[i+2] = Math.sin(theta) * r;
+}
+particleGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+const particleMaterial = new THREE.PointsMaterial({
+  color: 0x00f2fe,
+  size: 0.08,
+  transparent: true,
+  opacity: 0.8,
+  blending: THREE.AdditiveBlending
+});
+const particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+logoGroup.add(particleSystem);
+
+logoGroup.scale.set(0, 0, 0);
+logoGroup.visible = false;
+
+// Background Ambient Floating Code Particles
+const bgParticleCount = 200;
+const bgGeo = new THREE.BufferGeometry();
+const bgPos = new Float32Array(bgParticleCount * 3);
+for(let i = 0; i < bgParticleCount * 3; i += 3) {
+  bgPos[i] = (XV.rng(i) - 0.5) * 25;
+  bgPos[i+1] = (XV.rng(i+1) - 0.5) * 25;
+  bgPos[i+2] = (XV.rng(i+2) - 0.5) * 20 - 5;
+}
+bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos, 3));
+const bgMat = new THREE.PointsMaterial({ color: 0x7f00ff, size: 0.05, transparent: true, opacity: 0.5 });
+const bgParticles = new THREE.Points(bgGeo, bgMat);
+scene.add(bgParticles);
+
+// Master Render & Seek Function
+window.__seek = function(t) {
+  t = XV.clamp(t, 0, window.__duration);
+
+  // Update Code Texture
+  updateCodeTexture(t);
+
+  // Animation Choreography via t
+  // Phase 1 (0.0 - 2.5s): Phone floating & code active
+  // Phase 2 (2.5 - 3.8s): Phone dissolves / scales down, Logo scales up & transforms
+  // Phase 3 (3.8 - 6.0s): Logo rotates smoothly in space with particle field
+
+  const pTransform = XV.prog(t, 2.4, 3.8);
+  const easeTransform = XV.E(pTransform, 'inOutCubic');
+
+  // Phone Animation
+  if (t < 3.8) {
+    phoneGroup.visible = true;
+    const hover = Math.sin(t * 2) * 0.2;
+    phoneGroup.position.set(0, hover, 0);
+    phoneGroup.rotation.y = Math.sin(t * 1.5) * 0.15;
+    phoneGroup.rotation.x = Math.cos(t * 1.2) * 0.1;
+    
+    const scaleDown = 1 - easeTransform;
+    phoneGroup.scale.set(scaleDown, scaleDown, scaleDown);
+    phoneScreen.material.opacity = 1 - easeTransform;
+    phoneBodyMat.opacity = 1 - easeTransform;
+  } else {
+    phoneGroup.visible = false;
+  }
+
+  // Logo Animation
+  if (t >= 2.2) {
+    logoGroup.visible = true;
+    const pLogo = XV.prog(t, 2.2, 4.0);
+    const easeLogo = XV.E(pLogo, 'outBack');
+    
+    const currentScale = easeLogo * 1.2;
+    logoGroup.scale.set(currentScale, currentScale, currentScale);
+    
+    logoGroup.rotation.y = t * 1.2;
+    logoGroup.rotation.x = Math.sin(t * 0.8) * 0.5;
+
+    ringMesh.rotation.z = t * 0.5;
+    coreMesh.rotation.y = -t * 0.8;
+  } else {
+    logoGroup.visible = false;
+  }
+
+  // Camera Motion
+  camera.position.x = Math.sin(t * 0.3) * 0.8;
+  camera.position.y = Math.cos(t * 0.25) * 0.5;
+  camera.lookAt(0, 0, 0);
+
+  // Background Particles Rotation
+  bgParticles.rotation.y = t * 0.05;
+
+  // Subtitle Activation Sync
+  window.__words.forEach(w => {
+    const el = document.getElementById('word-' + w.i);
+    if (el) {
+      if (t >= w.s && t <= w.e + 0.15) {
+        el.classList.add('active');
+      } else {
+        el.classList.remove('active');
+      }
+    }
+  });
+
+  // Fade Overlay (Fade in at start, fade out at end)
+  const fadeOverlay = document.getElementById('fade-overlay');
+  fadeOverlay.style.opacity = XV.fade(t, window.__duration);
+
+  renderer.render(scene, camera);
+};
+
+// Initial trigger
+window.__seek(0);
+</script>
+</body>
+</html>
