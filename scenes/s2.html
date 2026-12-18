@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700;900&family=Noto+Sans+Devanagari:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0b0f19;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+  }
+  #canvas {
+    width: 1280px;
+    height: 720px;
+    display: block;
+  }
+  .overlay-text {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+  }
+  .subtitle {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8);
+    background: rgba(11, 15, 25, 0.6);
+    padding: 12px 36px;
+    border-radius: 50px;
+    border: 1px solid rgba(0, 242, 254, 0.3);
+    backdrop-filter: blur(10px);
+  }
+  .word {
+    display: inline-block;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+    margin: 0 4px;
+  }
+  .word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #00f2fe;
+    text-shadow: 0 0 15px rgba(0,242,254,0.6);
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<canvas id="canvas" width="1280" height="720"></canvas>
+
+<div class="overlay-text">
+  <div class="subtitle" id="subContainer"></div>
+</div>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  
+  window.__narration = "Toh der kis baat ki? Aaj hi Extiro AI ke sath apna pehla app banao aur coding ke king bano!";
+  window.__duration = 5.5;
+  window.__words = [
+    { w: "Toh", s: 0.3, e: 0.5 },
+    { w: "der", s: 0.5, e: 0.7 },
+    { w: "kis", s: 0.7, e: 0.9 },
+    { w: "baat", s: 0.9, e: 1.2 },
+    { w: "ki?", s: 1.2, e: 1.5 },
+    { w: "Aaj", s: 1.7, e: 1.9 },
+    { w: "hi", s: 1.9, e: 2.1 },
+    { w: "Extiro", s: 2.1, e: 2.5 },
+    { w: "AI", s: 2.5, e: 2.8 },
+    { w: "ke", s: 2.8, e: 3.0 },
+    { w: "sath", s: 3.0, e: 3.3 },
+    { w: "apna", s: 3.3, e: 3.5 },
+    { w: "pehla", s: 3.5, e: 3.8 },
+    { w: "app", s: 3.8, e: 4.1 },
+    { w: "banao", s: 4.1, e: 4.5 },
+    { w: "aur", s: 4.5, e: 4.7 },
+    { w: "coding", s: 4.7, e: 5.0 },
+    { w: "ke", s: 5.0, e: 5.1 },
+    { w: "king", s: 5.1, e: 5.4 },
+    { w: "bano!", s: 5.4, e: 5.7 }
+  ];
+
+  // Setup Subtitle DOM
+  const subContainer = document.getElementById('subContainer');
+  window.__words.forEach((wordObj, i) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.innerText = wordObj.w;
+    span.id = 'word-' + i;
+    subContainer.appendChild(span);
+  });
+
+  // GSAP Animation Timeline
+  const tl = gsap.timeline({ paused: true });
+
+  // Background grid & ambient particles animation values stored in proxy
+  const animState = {
+    progress: 0,
+    titleScale: 0,
+    titleAlpha: 0,
+    devX: -250,
+    botX: 250,
+    jump: 0,
+    pulse: 0
+  };
+
+  tl.to(animState, {
+    progress: 1,
+    duration: window.__duration,
+    ease: "none"
+  });
+
+  window.__seek = function(t) {
+    tl.time(t);
+    
+    // Clear canvas
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Dynamic background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+    bgGrad.addColorStop(0, '#0b0f19');
+    bgGrad.addColorStop(0.5, '#111827');
+    bgGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Draw Cyber Grid Floor & Background lines
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.08)';
+    ctx.lineWidth = 1.5;
+    const gridOffset = (t * 40) % 40;
+    for (let x = 0; x < 1280; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 720);
+      ctx.stroke();
+    }
+    for (let y = gridOffset; y < 720; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(1280, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Floating celebratory particles/confetti
+    ctx.save();
+    for (let i = 0; i < 40; i++) {
+      let px = (i * 137.5) % 1280;
+      let py = (720 - ((t * (50 + (i % 5) * 30) + i * 40) % 800));
+      let size = (i % 3) + 2;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(0, 242, 254, 0.6)' : 'rgba(79, 70, 229, 0.6)';
+      ctx.beginPath();
+      ctx.arc(px, py, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Dancing animation calculations
+    const bounce = Math.sin(t * 10) * 15;
+    const armSwing = Math.sin(t * 12) * 0.4;
+    
+    // --- DEVELOPER CHARACTER (Left) ---
+    ctx.save();
+    const devX = 400 + Math.sin(t * 4) * 20;
+    const devY = 420 + Math.abs(Math.sin(t * 10)) * -30;
+    
+    // Body
+    ctx.fillStyle = '#4f46e5';
+    ctx.beginPath();
+    ctx.roundRect(devX - 35, devY, 70, 90, 15);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(devX, devY - 35, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Laptop/Code Icon in hand
+    ctx.fillStyle = '#00f2fe';
+    ctx.beginPath();
+    ctx.roundRect(devX + 25, devY + 20, 45, 30, 4);
+    ctx.fill();
+    ctx.fillStyle = '#0b0f19';
+    ctx.fillRect(devX + 28, devY + 23, 39, 21);
+
+    // Face / Smile
+    ctx.strokeStyle = '#0b0f19';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(devX, devY - 30, 12, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // --- ROBOT CHARACTER (Right) ---
+    ctx.save();
+    const botX = 880 - Math.sin(t * 4) * 20;
+    const botY = 420 + Math.abs(Math.sin(t * 10 + 1)) * -30;
+
+    // Antenna
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(botX, botY - 50);
+    ctx.lineTo(botX, botY - 70);
+    ctx.stroke();
+    ctx.fillStyle = '#ff007f';
+    ctx.beginPath();
+    ctx.arc(botX, botY - 75, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Robot Head (Screen)
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(botX - 45, botY - 50, 90, 65, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Robot Eyes (Glowing)
+    ctx.fillStyle = '#00f2fe';
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(botX - 20, botY - 20, 8, 0, Math.PI * 2);
+    ctx.arc(botX + 20, botY - 20, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0; // reset
+
+    // Robot Body
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(botX - 40, botY + 20, 80, 85, 12);
+    ctx.fill();
+
+    ctx.restore();
+
+
+    // --- CENTRAL LOGO / TITLE CARD ("Extiro AI - Code Made Simple") ---
+    const titleAlpha = XV.prog(t, 1.8, 2.3);
+    const titleScale = XV.lerp(0.8, 1, XV.E.outBack(XV.prog(t, 1.8, 2.5)));
+
+    ctx.save();
+    ctx.translate(640, 180);
+    ctx.scale(titleScale, titleScale);
+    ctx.globalAlpha = titleAlpha;
+
+    // Glow background box
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(0, 242, 254, 0.4)';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.roundRect(-320, -70, 640, 140, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0; // reset
+
+    // Main Title Text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 44px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText("Extiro AI", 0, -18);
+
+    // Subtitle Text
+    ctx.fillStyle = '#00f2fe';
+    ctx.font = '700 24px "Noto Sans", sans-serif';
+    ctx.fillText("Code Made Simple", 0, 32);
+
+    ctx.restore();
+
+
+    // Subtitle word highlighting logic
+    const activeWordIndex = XV.current(t, window.__words);
+    window.__words.forEach((wObj, i) => {
+      const el = document.getElementById('word-' + i);
+      if (i <= activeWordIndex) {
+        el.classList.add('active');
+      } else {
+        el.classList.remove('active');
+      }
+    });
+
+    // Fade in/out at start and end
+    XV.fade(ctx, t, window.__duration);
+  };
+</script>
+</body>
+</html>

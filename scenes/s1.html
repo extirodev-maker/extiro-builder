@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #080b12;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+}
+#canvas {
+    width: 1280px;
+    height: 720px;
+    display: block;
+}
+#overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+}
+.caption {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8);
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 1100px;
+}
+.word {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(20px) scale(0.9);
+}
+#fade-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000;
+    pointer-events: none;
+    opacity: 1;
+}
+</style>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script src="/xv.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="960" height="540"></canvas>
+<div id="overlay">
+    <div class="caption" id="caption-box"></div>
+</div>
+<div id="fade-layer"></div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+window.__narration = "Sirf ek line likho aur apna sapno ka app ya game turant taiyar karo. Bina kisi tension ke!";
+window.__duration = 6.0;
+window.__words = [
+    {w: "Sirf", s: 0.30, e: 0.65},
+    {w: "ek", s: 0.65, e: 0.85},
+    {w: "line", s: 0.85, e: 1.25},
+    {w: "likho", s: 1.25, e: 1.70},
+    {w: "aur", s: 1.80, e: 2.00},
+    {w: "apna", s: 2.00, e: 2.30},
+    {w: "sapno", s: 2.30, e: 2.65},
+    {w: "ka", s: 2.65, e: 2.80},
+    {w: "app", s: 2.80, e: 3.10},
+    {w: "ya", s: 3.10, e: 3.30},
+    {w: "game", s: 3.30, e: 3.70},
+    {w: "turant", s: 3.70, e: 4.10},
+    {w: "taiyar", s: 4.10, e: 4.55},
+    {w: "karo.", s: 4.55, e: 4.90},
+    {w: "Bina", s: 5.00, e: 5.30},
+    {w: "kisi", s: 5.30, e: 5.50},
+    {w: "tension", s: 5.50, e: 5.85},
+    {w: "ke!", s: 5.85, e: 6.00}
+];
+
+// Setup DOM Words
+const box = document.getElementById('caption-box');
+window.__words.forEach((wd, i) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.id = 'w-' + i;
+    span.innerText = wd.w;
+    box.appendChild(span);
+});
+
+// Particles for magic beam and icons
+const particles = [];
+for(let i=0; i<80; i++) {
+    particles.push({
+        x: 480 + (Math.random()-0.5)*40,
+        y: 350 + (Math.random()-0.5)*40,
+        vx: (Math.random()-0.5)*2,
+        vy: (Math.random()-0.5)*2,
+        size: Math.random()*4 + 1,
+        color: Math.random() > 0.5 ? '#00f2fe' : '#4facfe',
+        alpha: Math.random(),
+        life: Math.random()
+    });
+}
+
+function drawRobot(t, pBeam) {
+    ctx.save();
+    // Robot Head Center at (480, 360) in internal 960x540 coords
+    const rx = 480;
+    const ry = 370;
+
+    // Neck
+    ctx.fillStyle = '#1a233a';
+    ctx.fillRect(rx - 25, ry + 50, 50, 40);
+
+    // Head Base (Rounded Box)
+    ctx.beginPath();
+    ctx.roundRect(rx - 90, ry - 70, 180, 130, 24);
+    let gradHead = ctx.createLinearGradient(rx-90, ry-70, rx+90, ry+60);
+    gradHead.addColorStop(0, '#28354f');
+    gradHead.addColorStop(1, '#151c2c');
+    ctx.fillStyle = gradHead;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#3d5178';
+    ctx.stroke();
+
+    // Antenna
+    ctx.beginPath();
+    ctx.moveTo(rx, ry - 70);
+    ctx.lineTo(rx, ry - 100);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#4facfe';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(rx, ry - 105, 8, 0, Math.PI*2);
+    ctx.fillStyle = pBeam > 0 ? '#00f2fe' : '#3d5178';
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = pBeam > 0 ? 15 : 0;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Eyes (Visor style)
+    const eyeWidth = 130;
+    const eyeHeight = 36;
+    ctx.beginPath();
+    ctx.roundRect(rx - eyeWidth/2, ry - 25, eyeWidth, eyeHeight, 10);
+    ctx.fillStyle = '#080d1a';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#22304a';
+    ctx.stroke();
+
+    // Glowing Eye Visor
+    if(pBeam > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(rx - eyeWidth/2 + 4, ry - 21, eyeWidth - 8, eyeHeight - 8, 6);
+        let eyeGrad = ctx.createLinearGradient(rx-60, 0, rx+60, 0);
+        eyeGrad.addColorStop(0, '#00f2fe');
+        eyeGrad.addColorStop(0.5, '#4facfe');
+        eyeGrad.addColorStop(1, '#00f2fe');
+        ctx.fillStyle = eyeGrad;
+        ctx.shadowColor = '#00f2fe';
+        ctx.shadowBlur = 20 * pBeam;
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Mouth / Speaker grille
+    ctx.fillStyle = '#0c1220';
+    ctx.beginPath();
+    ctx.roundRect(rx - 40, ry + 25, 80, 10, 4);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawHologramIcons(progress) {
+    if (progress <= 0) return;
+    ctx.save();
+    
+    let scale = XV.E.outBack(progress);
+    let alpha = Math.min(1, progress * 2);
+    ctx.globalAlpha = alpha;
+
+    // Floating position above robot (480, 160)
+    let hx = 480;
+    let hy = 160;
+
+    ctx.translate(hx, hy);
+    ctx.scale(scale, scale);
+
+    // Glowing backdrop pillar / platform
+    ctx.beginPath();
+    ctx.ellipse(0, 70, 120, 20, 0, 0, Math.PI*2);
+    let platGrad = ctx.createRadialGradient(0, 70, 0, 0, 70, 120);
+    platGrad.addColorStop(0, 'rgba(0, 242, 254, 0.4)');
+    platGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = platGrad;
+    ctx.fill();
+
+    // Game Icon (Left)
+    ctx.save();
+    ctx.translate(-110, 0);
+    ctx.rotate(-0.05);
+    
+    // Icon Frame
+    ctx.beginPath();
+    ctx.roundRect(-55, -55, 110, 110, 26);
+    let gIconGrad = ctx.createLinearGradient(-55, -55, 55, 55);
+    gIconGrad.addColorStop(0, '#f12711');
+    gIconGrad.addColorStop(1, '#f5af19');
+    ctx.fillStyle = gIconGrad;
+    ctx.shadowColor = '#f5af19';
+    ctx.shadowBlur = 25;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Game Controller Symbol inside
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-18, -5, 8, 0, Math.PI*2);
+    ctx.arc(18, -5, 8, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillRect(-22, -18, 44, 10);
+    ctx.fillRect(-6, -26, 12, 26);
+    ctx.restore();
+
+    // App Icon (Right)
+    ctx.save();
+    ctx.translate(110, 0);
+    ctx.rotate(0.05);
+
+    // Icon Frame
+    ctx.beginPath();
+    ctx.roundRect(-55, -55, 110, 110, 26);
+    let aIconGrad = ctx.createLinearGradient(-55, -55, 55, 55);
+    aIconGrad.addColorStop(0, '#11998e');
+    aIconGrad.addColorStop(1, '#38ef7d');
+    ctx.fillStyle = aIconGrad;
+    ctx.shadowColor = '#38ef7d';
+    ctx.shadowBlur = 25;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    // Rocket / Sparkle Symbol inside
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -25);
+    ctx.lineTo(15, 15);
+    ctx.lineTo(0, 8);
+    ctx.lineTo(-15, 15);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    // Central connecting energy ring
+    ctx.beginPath();
+    ctx.arc(0, 0, 90, 0, Math.PI*2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.5)';
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 15;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function render(t) {
+    ctx.clearRect(0, 0, 960, 540);
+
+    // Background Grid / Glow
+    let bgGrad = ctx.createRadialGradient(480, 360, 50, 480, 360, 600);
+    bgGrad.addColorStop(0, '#11192e');
+    bgGrad.addColorStop(1, '#05070a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 960, 540);
+
+    // Subtle grid lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    for(let x=0; x<960; x+=40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 540); ctx.stroke();
+    }
+    for(let y=0; y<540; y+=40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(960, y); ctx.stroke();
+    }
+
+    // Beam Progress from eyes to top
+    let beamProg = XV.prog(t, 1.5, 2.5);
+    let iconProg = XV.prog(t, 2.2, 3.8);
+
+    // Draw energy beam if active
+    if (beamProg > 0 && beamProg < 1) {
+        ctx.save();
+        let gradBeam = ctx.createLinearGradient(480, 330, 480, 160);
+        gradBeam.addColorStop(0, 'rgba(0, 242, 254, 0.8)');
+        gradBeam.addColorStop(0.5, 'rgba(79, 172, 254, 0.4)');
+        gradBeam.addColorStop(1, 'transparent');
+        ctx.fillStyle = gradBeam;
+        ctx.beginPath();
+        ctx.moveTo(410, 335);
+        ctx.lineTo(550, 335);
+        ctx.lineTo(510, 160);
+        ctx.lineTo(450, 160);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Floating Particles
+    particles.forEach((p, idx) => {
+        p.y -= 1.5;
+        p.x += Math.sin(t * 5 + idx) * 0.8;
+        if(p.y < 150) p.y = 450;
+        
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = (Math.sin(t * 10 + idx) + 1) * 0.5 * 0.8;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Draw Robot & Hologram
+    drawRobot(t, beamProg);
+    drawHologramIcons(iconProg);
+
+    // Vignette & Grain simulation via overlay
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(0, 0, 960, 540);
+}
+
+// GSAP animations for text words sync
+window.__seek = function(t) {
+    render(t);
+
+    // Fade layer sync
+    const fadeEl = document.getElementById('fade-layer');
+    fadeEl.style.opacity = XV.fade(t, window.__duration);
+
+    // Words animation sync
+    window.__words.forEach((wd, i) => {
+        const el = document.getElementById('w-' + i);
+        if (t >= wd.s) {
+            let p = XV.prog(t, wd.s, wd.s + 0.25);
+            let easeP = XV.E.outBack(p);
+            el.style.opacity = Math.min(1, p * 2);
+            el.style.transform = `translateY(${(1 - easeP) * 20}px) scale(${0.9 + 0.1 * easeP})`;
+        } else {
+            el.style.opacity = 0;
+            el.style.transform = `translateY(20px) scale(0.9)`;
+        }
+    });
+};
+</script>
+</body>
+</html>
