@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #02040a;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+  #canvas-container {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+  }
+  canvas {
+    width: 1280px !important;
+    height: 720px !important;
+    display: block;
+  }
+  #ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 50px;
+    box-sizing: border-box;
+  }
+  .narration-box {
+    background: rgba(2, 4, 10, 0.75);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    padding: 16px 32px;
+    border-radius: 12px;
+    box-shadow: 0 0 30px rgba(0, 240, 255, 0.15);
+    backdrop-filter: blur(8px);
+    max-width: 1000px;
+    text-align: center;
+  }
+  .word {
+    display: inline-block;
+    font-size: 28px;
+    font-weight: 600;
+    color: #4a5568;
+    margin: 0 4px;
+    transition: color 0.15s ease, text-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .word.active {
+    color: #00f0ff;
+    text-shadow: 0 0 16px rgba(0, 240, 255, 0.8), 0 0 32px rgba(0, 240, 255, 0.4);
+    transform: translateY(-2px);
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script src="/xv.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="ui-layer">
+  <div class="narration-box" id="narration"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+  const text = "Miliye Extiro AI se, jo aapke mobile ke andar hi ek advanced coding aur development companion hai.";
+  window.__narration = text;
+  window.__duration = 6.0;
+  window.__words = XV.words(text, 0.3);
+
+  // Render setup with low resolution for performance
+  const container = document.getElementById('canvas-container');
+  const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+  renderer.setSize(640, 360, false);
+  renderer.setPixelRatio(1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x02040a);
+  scene.fog = new THREE.FogExp2(0x02040a, 0.035);
+
+  const camera = new THREE.PerspectiveCamera(50, 1280 / 720, 0.1, 100);
+  camera.position.set(0, 0, 7.5);
+
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0x00f0ff, 2.5);
+  dirLight.position.set(5, 5, 5);
+  scene.add(dirLight);
+
+  const pointLight = new THREE.PointLight(0x7000ff, 4, 10);
+  pointLight.position.set(-3, -2, 2);
+  scene.add(pointLight);
+
+  // --- 3D Holographic Extiro Cube & Phone Frame ---
+  const group = new THREE.Group();
+  scene.add(group);
+
+  // Phone Wireframe Outline (Mobile representation)
+  const phoneGeo = new THREE.BoxGeometry(3.2, 6.2, 0.2);
+  const phoneEdges = new THREE.EdgesGeometry(phoneGeo);
+  const phoneMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.2 });
+  const phoneWire = new THREE.LineSegments(phoneEdges, phoneMat);
+  group.add(phoneWire);
+
+  // Central Holographic Cube
+  const cubeGeo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
+  const cubeMat = new THREE.MeshPhysicalMaterial({
+    color: 0x00f0ff,
+    emissive: 0x0044aa,
+    emissiveIntensity: 0.5,
+    roughness: 0.1,
+    metalness: 0.1,
+    transmission: 0.6,
+    thickness: 1.2,
+    transparent: true,
+    opacity: 0.85,
+    wireframe: false
+  });
+  const cube = new THREE.Mesh(cubeGeo, cubeMat);
+  group.add(cube);
+
+  // Inner Core Cube (Wireframe)
+  const innerCubeGeo = new THREE.BoxGeometry(2.2, 2.2, 2.2);
+  const innerWire = new THREE.WireframeGeometry(innerCubeGeo);
+  const innerMat = new THREE.LineBasicMaterial({ color: 0xff00aa, transparent: true, opacity: 0.5 });
+  const innerCube = new THREE.LineSegments(innerWire, innerMat);
+  group.add(innerCube);
+
+  // --- Neon Code Lines Flowing (Particles / Floating Lines) ---
+  const particleCount = 200;
+  const particleGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  const speeds = new Float32Array(particleCount);
+
+  for (let i = 0; i < particleCount * 3; i += 3) {
+    positions[i] = (XV.rng(i + 1) - 0.5) * 8;
+    positions[i + 1] = (XV.rng(i + 2) - 0.5) * 8;
+    positions[i + 2] = (XV.rng(i + 3) - 0.5) * 6 - 2;
+    speeds[i / 3] = 1 + XV.rng(i + 4) * 3;
+  }
+
+  particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const particleMat = new THREE.PointsMaterial({
+    color: 0x00f0ff,
+    size: 0.08,
+    transparent: true,
+    opacity: 0.7,
+    blending: THREE.AdditiveBlending
+  });
+  const particleSystem = new THREE.Points(particleGeo, particleMat);
+  scene.add(particleSystem);
+
+  // Floating Code Stream Planes (Neon Textures simulated via thin glowing strips)
+  const streamGroup = new THREE.Group();
+  scene.add(streamGroup);
+  const codeStreamMats = [];
+
+  for (let i = 0; i < 12; i++) {
+    const planeGeo = new THREE.PlaneGeometry(0.15, 2.5 + XV.rng(i) * 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? 0x00f0ff : 0x7000ff,
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+    codeStreamMats.push(mat);
+    const mesh = new THREE.Mesh(planeGeo, mat);
+    mesh.position.set(
+      (XV.rng(i * 10) - 0.5) * 5,
+      (XV.rng(i * 20) - 0.5) * 5,
+      -2 + XV.rng(i * 30) * 3
+    );
+    streamGroup.add(mesh);
+  }
+
+  // Populate Narration UI
+  const narrationEl = document.getElementById('narration');
+  window.__words.forEach((wObj, idx) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.id = 'word-' + idx;
+    span.innerText = wObj.w;
+    narrationEl.appendChild(span);
+  });
+
+  const fadeOverlay = document.getElementById('fade-overlay');
+
+  window.__seek = function(t) {
+    // 1. Camera & Group animations driven by t
+    const progress = XV.prog(t, 0, window.__duration);
+    
+    // Smooth camera orbit & zoom
+    camera.position.x = Math.sin(t * 0.3) * 0.8;
+    camera.position.y = Math.cos(t * 0.2) * 0.5;
+    camera.position.z = XV.tw(t, 0, window.__duration, 8.5, 6.5, XV.E.easeInOutCubic);
+    camera.lookAt(0, 0, 0);
+
+    // Cube rotation
+    cube.rotation.x = t * 0.8;
+    cube.rotation.y = t * 1.2;
+
+    innerCube.rotation.x = -t * 0.6;
+    innerCube.rotation.y = -t * 0.9;
+
+    phoneWire.rotation.y = Math.sin(t * 0.5) * 0.2;
+    phoneWire.rotation.x = Math.cos(t * 0.4) * 0.1;
+
+    // Stream movement towards center
+    streamGroup.children.forEach((mesh, i) => {
+      mesh.position.z += 0.03 * (1 + i * 0.1);
+      if (mesh.position.z > 2) {
+        mesh.position.z = -4;
+        mesh.position.x = (XV.rng(i * 100 + t) - 0.5) * 5;
+      }
+    });
+
+    // Particle field swirl
+    const posArr = particleGeo.attributes.position.array;
+    for (let i = 0; i < particleCount * 3; i += 3) {
+      posArr[i + 2] += 0.02 * speeds[i / 3];
+      if (posArr[i + 2] > 3) posArr[i + 2] = -4;
+    }
+    particleGeo.attributes.position.needsUpdate = true;
+
+    // 2. Narration word highlights based on exact audio timing
+    window.__words.forEach((wObj, idx) => {
+      const el = document.getElementById('word-' + idx);
+      if (el) {
+        if (t >= wObj.s && t <= wObj.e) {
+          el.classList.add('active');
+        } else {
+          el.classList.remove('active');
+        }
+      }
+    });
+
+    // 3. Fade in / Fade out overlay
+    const fadeVal = XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = (1 - fadeVal).toFixed(3);
+
+    renderer.render(scene, camera);
+  };
+</script>
+</body>
+</html>
