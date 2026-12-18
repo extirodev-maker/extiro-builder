@@ -7,7 +7,7 @@ on:
         description: "Godot project directory"
         required: true
         type: string
-        default: "games/my-game"
+        default: "."
       export_apk:
         description: "Export Android APK"
         type: boolean
@@ -15,7 +15,7 @@ on:
 
   push:
     paths:
-      - "games/**"
+      - "**"
 
 permissions:
   contents: read
@@ -30,27 +30,34 @@ jobs:
     timeout-minutes: 60
 
     steps:
+
+      # 1. Checkout
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # 2. Install Godot
       - name: Setup Godot Engine
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.6.1
           use-dotnet: false
 
+      # 3. Check Godot
       - name: Check Godot
         run: godot --version
 
+      # 4. Java Setup
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
+      # 5. Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      # 6. Install Android Components
       - name: Install Android Components
         run: |
           sdkmanager --install \
@@ -58,42 +65,53 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0"
 
+      # 7. Project Path
       - name: Set Project Path
         id: project
         env:
-          PROJECT_PATH: ${{ inputs.project_path || 'games/my-game' }}
+          PROJECT_PATH: ${{ inputs.project_path || '.' }}
         run: |
-          echo "path=$PROJECT_PATH" >> $GITHUB_OUTPUT
+          echo "path=$PROJECT_PATH" >> "$GITHUB_OUTPUT"
 
+      # 8. Check Project Files
       - name: Check Project Files
         run: |
           test -f "${{ steps.project.outputs.path }}/project.godot"
           test -f "${{ steps.project.outputs.path }}/export_presets.cfg"
           echo "Godot project verified"
 
-      - name: Cache Godot
+      # 9. Cache Godot
+      - name: Cache Godot Data
         uses: actions/cache@v4
         with:
-          path: ~/.cache/godot
-          key: godot-4.6.1-${{ runner.os }}
+          path: |
+            ~/.cache/godot
+            ~/.local/share/godot
+          key: godot-${{ runner.os }}-4.6.1
 
-      - name: Import Project
+      # 10. Import Project
+      - name: Import Godot Project
         run: |
           godot --headless \
             --editor \
             --path "${{ steps.project.outputs.path }}" \
             --quit
 
-      - name: Validate Project
+      # 11. Validate Project
+      - name: Validate Godot Project
         run: |
           godot --headless \
-            --path "${{ steps.project.outputs.path }}" \
             --editor \
+            --path "${{ steps.project.outputs.path }}" \
             --quit
 
+      # 12. Install Export Templates
       - name: Install Android Export Templates
         run: |
-          mkdir -p ~/.local/share/godot/export_templates/4.6.1.stable
+          VERSION=$(godot --version | cut -d. -f1-3)
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+
+          mkdir -p "$TEMPLATE_DIR"
 
           curl -fL \
             "https://github.com/godotengine/godot/releases/download/4.6.1-stable/Godot_v4.6.1-stable_export_templates.tpz" \
@@ -102,21 +120,18 @@ jobs:
           mkdir -p template_temp
           unzip -q templates.tpz -d template_temp
 
-          cp template_temp/templates/android_debug.apk \
-            ~/.local/share/godot/export_templates/4.6.1.stable/
+          cp template_temp/templates/android_debug.apk "$TEMPLATE_DIR/"
+          cp template_temp/templates/android_release.apk "$TEMPLATE_DIR/"
+          cp template_temp/templates/version.txt "$TEMPLATE_DIR/"
 
-          cp template_temp/templates/android_release.apk \
-            ~/.local/share/godot/export_templates/4.6.1.stable/
-
-          cp template_temp/templates/version.txt \
-            ~/.local/share/godot/export_templates/4.6.1.stable/
-
+      # 13. Configure Android
       - name: Configure Android Environment
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "JAVA_HOME=$JAVA_HOME" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
 
+      # 14. Export APK
       - name: Export Android APK
         if: ${{ inputs.export_apk != false }}
         run: |
@@ -127,12 +142,14 @@ jobs:
             --export-debug "Android" \
             "$GITHUB_WORKSPACE/output/EXTIRO_GAME.apk"
 
+      # 15. Verify APK
       - name: Verify APK
         if: ${{ inputs.export_apk != false }}
         run: |
           test -s output/EXTIRO_GAME.apk
           ls -lh output/EXTIRO_GAME.apk
 
+      # 16. Upload APK
       - name: Upload APK
         if: ${{ inputs.export_apk != false }}
         uses: actions/upload-artifact@v4
@@ -141,6 +158,7 @@ jobs:
           path: output/EXTIRO_GAME.apk
           retention-days: 7
 
+      # 17. Upload Logs
       - name: Upload Build Logs
         if: always()
         uses: actions/upload-artifact@v4
