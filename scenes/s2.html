@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #050508;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+    user-select: none;
+  }
+  #canvas-container {
+    position: absolute;
+    top: 0; left: 0;
+    width: 1280px; height: 720px;
+  }
+  .ui-layer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 1280px; height: 720px;
+    box-sizing: border-box;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+  }
+  .caption-box {
+    text-align: center;
+    max-width: 1100px;
+    padding: 20px 40px;
+    background: rgba(10, 10, 25, 0.75);
+    backdrop-filter: blur(12px);
+    border-radius: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .word {
+    display: inline-block;
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 6px;
+    opacity: 0.2;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+  }
+  .word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #38ef7d;
+    text-shadow: 0 0 20px rgba(56,239,125,0.6), 0 2px 10px rgba(0,0,0,0.8);
+  }
+  .brand-tag {
+    position: absolute;
+    top: 40px;
+    left: 60px;
+    font-size: 26px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  .badge {
+    position: absolute;
+    top: 40px;
+    right: 60px;
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    color: #fff;
+    padding: 8px 20px;
+    border-radius: 50px;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 20px rgba(56,239,125,0.4);
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  #fade-overlay {
+    position: absolute;
+    top:0; left:0; width:1280px; height:720px;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script src="/xv.js"></script>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div class="brand-tag" id="brandTag">Extiro AI</div>
+<div class="badge" id="badge">🚀 v2.0 Live</div>
+<div class="ui-layer">
+  <div class="caption-box" id="captionBox"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+  import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+  window.__narration = "Bina ek line code likhe, bas bolo aur app taiyar! Toh der kis baat ki, aaj hi Extiro AI ke sath apni nayi app banao aur maje karo!";
+  window.__duration = 7.5;
+  window.__words = [
+    {w: "Bina", s: 0.30, e: 0.60},
+    {w: "ek", s: 0.65, e: 0.85},
+    {w: "line", s: 0.90, e: 1.20},
+    {w: "code", s: 1.25, e: 1.55},
+    {w: "likhe,", s: 1.60, e: 2.00},
+    {w: "bas", s: 2.15, e: 2.35},
+    {w: "bolo", s: 2.40, e: 2.75},
+    {w: "aur", s: 2.80, e: 3.00},
+    {w: "app", s: 3.05, e: 3.35},
+    {w: "taiyar!", s: 3.40, e: 4.00},
+    {w: "Toh", s: 4.15, e: 4.35},
+    {w: "der", s: 4.40, e: 4.60},
+    {w: "kis", s: 4.65, e: 4.85},
+    {w: "baat", s: 4.90, e: 5.15},
+    {w: "ki,", s: 5.20, e: 5.40},
+    {w: "aaj", s: 5.45, e: 5.65},
+    {w: "hi", s: 5.70, e: 5.85},
+    {w: "Extiro", s: 5.90, e: 6.30},
+    {w: "AI", s: 6.35, e: 6.55},
+    {w: "ke", s: 6.60, e: 6.75},
+    {w: "sath", s: 6.80, e: 7.00},
+    {w: "apni", s: 7.05, e: 7.30},
+    {w: "nayi", s: 7.35, e: 7.65},
+    {w: "app", s: 7.70, e: 7.95},
+    {w: "banao", s: 8.00, e: 8.35},
+    {w: "aur", s: 8.40, e: 8.55},
+    {w: "maje", s: 8.60, e: 8.85},
+    {w: "karo!", s: 8.90, e: 9.40}
+  ];
+  // Adjust duration to fit words precisely if needed, or scale max time
+  window.__duration = 9.8;
+
+  // Setup DOM words
+  const captionBox = document.getElementById('captionBox');
+  window.__words.forEach(wd => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.innerText = wd.w;
+    captionBox.appendChild(span);
+  });
+  const wordSpans = captionBox.querySelectorAll('.word');
+
+  // Three.js Scene Setup
+  const container = document.getElementById('canvas-container');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(1280, 720);
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x06070a);
+  scene.fog = new THREE.FogExp2(0x06070a, 0.015);
+
+  const camera = new THREE.PerspectiveCamera(45, 1280 / 720, 0.1, 100);
+  camera.position.set(0, 2, 14);
+
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+  // Lights
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+  dirLight.position.set(5, 12, 7);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048;
+  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.bias = -0.0001;
+  scene.add(dirLight);
+
+  const blueLight = new THREE.PointLight(0x00f2fe, 4, 20);
+  blueLight.position.set(-6, 3, 3);
+  scene.add(blueLight);
+
+  const greenLight = new THREE.PointLight(0x38ef7d, 4, 20);
+  greenLight.position.set(6, 3, 3);
+  scene.add(greenLight);
+
+  // Holographic Screen / Platform
+  const platformGeo = new THREE.CylinderGeometry(5, 5.5, 0.4, 64);
+  const platformMat = new THREE.MeshPhysicalMaterial({
+    color: 0x111318,
+    metalness: 0.9,
+    roughness: 0.1,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.1
+  });
+  const platform = new THREE.Mesh(platformGeo, platformMat);
+  platform.position.y = -2.5;
+  platform.receiveShadow = true;
+  scene.add(platform);
+
+  // Glowing ring on platform
+  const ringGeo = new THREE.TorusGeometry(4.8, 0.05, 16, 100);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x38ef7d });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -2.29;
+  scene.add(ring);
+
+  // Constructing a stylized Robot (Thumbs Up & Head/Body)
+  const robotGroup = new THREE.Group();
+  scene.add(robotGroup);
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0xe0e6ed,
+    metalness: 0.3,
+    roughness: 0.2
+  });
+
+  const darkMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1d24,
+    metalness: 0.8,
+    roughness: 0.3
+  });
+
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: 0x38ef7d,
+    emissive: 0x114d2a,
+    metalness: 0.5,
+    roughness: 0.2
+  });
+
+  // Torso
+  const torsoGeo = new THREE.BoxGeometry(2.2, 2.6, 1.4);
+  const torso = new THREE.Mesh(torsoGeo, bodyMat);
+  torso.castShadow = true;
+  torso.position.y = -0.5;
+  robotGroup.add(torso);
+
+  // Chest screen glowing
+  const chestScreenGeo = new THREE.PlaneGeometry(1.4, 1.0);
+  const chestScreenMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe });
+  const chestScreen = new THREE.Mesh(chestScreenGeo, chestScreenMat);
+  chestScreen.position.set(0, -0.4, 0.71);
+  robotGroup.add(chestScreen);
+
+  // Head
+  const headGeo = new THREE.BoxGeometry(1.6, 1.3, 1.4);
+  const head = new THREE.Mesh(headGeo, bodyMat);
+  head.position.y = 1.3;
+  head.castShadow = true;
+  robotGroup.add(head);
+
+  // Eyes visor
+  const visorGeo = new THREE.BoxGeometry(1.3, 0.35, 0.2);
+  const visorMat = new THREE.MeshBasicMaterial({ color: 0x00f2fe });
+  const visor = new THREE.Mesh(visorGeo, visorMat);
+  visor.position.set(0, 1.35, 0.71);
+  robotGroup.add(visor);
+
+  // Antenna
+  const antennaRodGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.6);
+  const antennaRod = new THREE.Mesh(antennaRodGeo, darkMat);
+  antennaRod.position.set(0, 2.2, 0);
+  robotGroup.add(antennaRod);
+
+  const antennaBallGeo = new THREE.SphereGeometry(0.12, 16, 16);
+  const antennaBall = new THREE.Mesh(antennaBallGroup => {}, accentMat); // wait fix below
+  const antennaBallMesh = new THREE.Mesh(antennaBallGeo, accentMat);
+  antennaBallMesh.position.set(0, 2.5, 0);
+  robotGroup.add(antennaBallMesh);
+
+  // Left Arm (normal)
+  const leftArmGroup = new THREE.Group();
+  leftArmGroup.position.set(-1.4, 0.3, 0);
+  robotGroup.add(leftArmGroup);
+  const upperArmGeo = new THREE.BoxGeometry(0.6, 1.4, 0.6);
+  const leftUpperArm = new THREE.Mesh(upperArmGeo, bodyMat);
+  leftUpperArm.position.y = -0.7;
+  leftArmGroup.add(leftUpperArm);
+
+  // Right Arm (Thumbs Up pose)
+  const rightArmGroup = new THREE.Group();
+  rightArmGroup.position.set(1.4, 0.3, 0);
+  robotGroup.add(rightArmGroup);
+  const rightUpperArm = new THREE.Mesh(upperArmGeo, bodyMat);
+  rightUpperArm.position.y = -0.7;
+  rightArmGroup.add(rightUpperArm);
+
+  // Forearm & Hand with Thumbs Up
+  const forearmGroup = new THREE.Group();
+  forearmGroup.position.set(0, -1.3, 0);
+  rightArmGroup.add(forearmGroup);
+  
+  const rightForearm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 0.5), bodyMat);
+  rightForearm.position.y = -0.6;
+  forearmGroup.add(rightForearm);
+
+  // Thumb
+  const thumbGeo = new THREE.BoxGeometry(0.25, 0.6, 0.25);
+  const thumb = new THREE.Mesh(thumbGeo, accentMat);
+  thumb.position.set(0, -1.3, 0.2);
+  thumb.rotation.z = -0.2;
+  forearmGroup.add(thumb);
+
+  // Floating 3D Logo / Hologram Text simulation using boxes & rings since font loading needs async
+  const logoGroup = new THREE.Group();
+  logoGroup.position.set(0, 1.8, -1.5);
+  scene.add(logoGroup);
+
+  // Glowing Floating Rings & Particles around logo area
+  const holoRings = [];
+  for(let i=0; i<3; i++) {
+    const hRingGeo = new THREE.TorusGeometry(2.2 + i*0.5, 0.03, 16, 100);
+    const hRingMat = new THREE.MeshBasicMaterial({ 
+      color: i === 1 ? 0x00f2fe : 0x38ef7d,
+      transparent: true,
+      opacity: 0.7
+    });
+    const hRing = new THREE.Mesh(hRingGeo, hRingMat);
+    hRing.rotation.x = Math.PI / 3 + i*0.2;
+    logoGroup.add(hRing);
+    holoRings.push(hRing);
+  }
+
+  // Floating App UI Mockup Panels (Extiro AI Code & UI generation visual)
+  const panelGeo = new THREE.PlaneGeometry(3.5, 2.2);
+  const panelMat = new THREE.MeshBasicMaterial({
+    color: 0x0b1017,
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide
+  });
+  const codePanel = new THREE.Mesh(panelGeo, panelMat);
+  codePanel.position.set(-4.2, 0.5, -1);
+  codePanel.rotation.y = 0.4;
+  scene.add(codePanel);
+
+  const uiPanel = new THREE.Mesh(panelGeo, panelMat);
+  uiPanel.position.set(4.2, 0.5, -1);
+  uiPanel.rotation.y = -0.4;
+    scene.add(uiPanel);
+
+  // Add decorative floating cubes / particles
+  const particleCount = 40;
+  const particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+  const particleMat = new THREE.MeshBasicMaterial({ color: 0x38ef7d });
+  const particles = [];
+  const particleGroup = new THREE.Group();
+  scene.add(particleGroup);
+
+  for(let i=0; i<particleCount; i++) {
+    const p = new THREE.Mesh(particleGeo, particleMat);
+    p.position.set(
+      (Math.random() - 0.5) * 12,
+      (Math.random() - 0.5) * 8 + 1,
+      (Math.random() - 0.5) * 6 - 2
+    );
+    particleGroup.add(p);
+    particles.push(p);
+  }
+
+  // GSAP Animation Timeline
+  const tl = gsap.timeline({ paused: true });
+
+  // Initial camera & robot setup
+  robotGroup.position.set(0, -6, 0);
+  robotGroup.rotation.y = 0;
+  logoGroup.scale.set(0, 0, 0);
+  codePanel.scale.set(0,0,0);
+  uiPanel.scale.set(0,0,0);
+
+  // Timeline choreography matched tightly with audio/words
+  tl.to(robotGroup.position, { y: -1.2, duration: 1.2, ease: "back.out(1.4)" }, 0.2)
+    .to(robotGroup.rotation, { y: 0.2, duration: 1.5, ease: "power2.out" }, 0.2)
+    
+    // "Bina ek line code likhe..." Code panel pops in
+    .to(codePanel.scale, { x: 1, y: 1, z: 1, duration: 0.8, ease: "back.out(1.7)" }, 0.5)
+    .to(codePanel.position, { x: -3.8, duration: 0.8 }, 0.5)
+
+    // "bas bolo aur app taiyar!" UI panel pops in & Robot gives enthusiastic thumbs up tilt
+    .to(uiPanel.scale, { x: 1, y: 1, z: 1, duration: 0.8, ease: "back.out(1.7)" }, 2.0)
+    .to(uiPanel.position, { x: 3.8, duration: 0.8 }, 2.0)
+    .to(forearmGroup.rotation, { z: -0.4, x: -0.5, duration: 0.4, yoyo: true, repeat: 1 }, 2.2)
+
+    // "Toh der kis baat ki, aaj hi Extiro AI ke sath..." Grand Logo Reveal & Camera push in
+    .to(logoGroup.scale, { x: 1, y: 1, z: 1, duration: 1.0, ease: "elastic.out(1, 0.5)" }, 4.0)
+    .to(camera.position, { z: 10, y: 0.5, duration: 4.5, ease: "power1.inOut" }, 4.0)
+    .to(robotGroup.rotation, { y: -0.2, duration: 4.0, ease: "power1.inOut" }, 4.0)
+
+    // Final celebration spin of rings
+    .to(holoRings[0].rotation, { z: Math.PI * 2, duration: 5, ease: "none" }, 4.0)
+    .to(holoRings[1].rotation, { z: -Math.PI * 2, duration: 5, ease: "none" }, 4.0)
+    .to(holoRings[2].rotation, { z: Math.PI * 2, duration: 5, ease: "none" }, 4.0);
+
+  // DOM HTML Animations using GSAP
+  tl.to("#brandTag", { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, 0.5)
+    .to("#badge", { opacity: 1, scale: 1, duration: 0.8, ease: "back.out(1.7)" }, 1.0);
+
+  // Seek function required by system
+  window.__seek = function(t) {
+    // GSAP timeline sync
+    tl.time(t);
+
+    // Fade overlay (0.4s fade-in at start, 0.4s fade-out at end)
+    const fade = XV.fade(t, window.__duration);
+    document.getElementById('fade-overlay').style.opacity = fade;
+
+    // Word highlighting based on exact timestamps
+    wordSpans.forEach((span, idx) => {
+      const wData = window.__words[idx];
+      if (wData && t >= wData.s && t <= wData.e) {
+        span.classList.add('active');
+      } else {
+        span.classList.remove('active');
+      }
+    });
+
+    // Procedural animations (floating particles & lights)
+    particles.forEach((p, index) => {
+      p.position.y += Math.sin(t * 2 + index) * 0.003;
+      p.rotation.x += 0.01;
+      p.rotation.y += 0.01;
+    });
+
+    ring.rotation.z = t * 0.5;
+
+    renderer.render(scene, camera);
+  };
+</script>
+</body>
+</html>
