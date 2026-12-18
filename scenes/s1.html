@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body { margin:0; width:1280px; height:720px; overflow:hidden; background:#05050a; font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif; user-select:none; }
+#canvas { width:1280px; height:720px; display:block; }
+#overlay { position:absolute; top:0; left:0; width:1280px; height:720px; pointer-events:none; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding-bottom:80px; box-sizing:border-box; }
+.caption { font-size: 38px; font-weight: 700; color: #ffffff; text-shadow: 0 4px 20px rgba(0,220,255,0.6), 0 2px 4px rgba(0,0,0,0.9); text-align: center; max-width: 1000px; line-height: 1.4; }
+.word { display: inline-block; opacity: 0; transform: translateY(20px) scale(0.9); transition: none; }
+.word.visible { opacity: 1; transform: translateY(0) scale(1); }
+#fade-div { position:absolute; top:0; left:0; width:1280px; height:720px; background:#000; pointer-events:none; opacity:1; z-index:99; }
+</style>
+<script src="/xv.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="640" height="360"></canvas>
+<div id="overlay"><div class="caption" id="caption"></div></div>
+<div id="fade-div"></div>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+window.__duration = 5.0;
+window.__narration = "Toh pareshan hone ki koi zaroorat nahi hai, kyunki Extiro AI hai na!";
+window.__words = XV.words(window.__narration, 0.3);
+
+// Build caption HTML
+const captionEl = document.getElementById('caption');
+captionEl.innerHTML = window.__words.map(kw => `<span class="word" id="w_${kw.i}">${kw.w}</span>`).join(' ');
+const wordElements = window.__words.map(kw => document.getElementById(`w_${kw.i}`));
+
+// Generate stable particles
+const particles = [];
+for(let i=0; i<120; i++) {
+    particles.push({
+        x: XV.rng(i*11) * 640,
+        y: XV.rng(i*13) * 360,
+        size: XV.rng(i*17) * 2.5 + 0.5,
+        speed: XV.rng(i*19) * 0.5 + 0.2,
+        angle: XV.rng(i*23) * Math.PI * 2,
+        alpha: XV.rng(i*29) * 0.7 + 0.3
+    });
+}
+
+function render(t) {
+    ctx.fillStyle = '#05050a';
+    ctx.fillRect(0, 0, 640, 360);
+    
+    // Background stars / particles
+    ctx.save();
+    for(let i=0; i<particles.length; i++) {
+        let p = particles[i];
+        let py = (p.y - t * p.speed * 40) % 360;
+        if(py < 0) py += 360;
+        ctx.fillStyle = `rgba(150, 220, 255, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, py, p.size, 0, Math.PI*2);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // Portal animation (starts around t = 1.0)
+    let portalProgress = XV.prog(t, 1.0, 2.5);
+    let portalEase = XV.E.outBack(portalProgress);
+    
+    if (portalProgress > 0) {
+        let cx = 320, cy = 160;
+        let maxRadius = 140 * portalEase;
+
+        ctx.save();
+        // Portal outer glow
+        let grad = ctx.createRadialGradient(cx, cy, maxRadius * 0.2, cx, cy, maxRadius * 1.4);
+        grad.addColorStop(0, 'rgba(0, 255, 200, 0.8)');
+        grad.addColorStop(0.5, 'rgba(0, 120, 255, 0.4)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxRadius * 1.4, 0, Math.PI*2);
+        ctx.fill();
+
+        // Portal rings
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.shadowColor = '#00ffff';
+        ctx.shadowBlur = 15;
+
+        for(let r=0; r<3; r++) {
+            ctx.beginPath();
+            let radius = maxRadius * (1 - r * 0.25);
+            if(radius > 0) {
+                let rot = t * (r % 2 === 0 ? 1.5 : -1.5) + r;
+                ctx.ellipse(cx, cy, radius, radius * 0.4, rot, 0, Math.PI*2);
+                ctx.stroke();
+            }
+        }
+
+        // Portal center vortex
+        let coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxRadius);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.4, '#00d2ff');
+        coreGrad.addColorStop(1, '#001e3d');
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, maxRadius, maxRadius * 0.4, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Extiro AI Assistant emergence (starts around t = 2.0)
+    let botProgress = XV.prog(t, 2.0, 3.5);
+    let botEase = XV.E.outElastic(botProgress);
+
+    if (botProgress > 0) {
+        let bx = 320;
+        let by = 160 - (1 - botEase) * 60;
+        let scale = botEase;
+
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(scale, scale);
+
+        // Holographic base / pedestal
+        ctx.fillStyle = 'rgba(0, 220, 255, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(0, 60, 50 * scale, 20 * scale, 0, 0, Math.PI*2);
+        ctx.fill();
+
+        // Floating AI core / head (Sphere + Rings)
+        ctx.shadowColor = '#00ffff';
+        ctx.shadowBlur = 25;
+
+        // Outer floating ring
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 55, 20, Math.sin(t*3)*0.5, 0, Math.PI*2);
+        ctx.stroke();
+
+        // Main glowing orb body
+        let orbGrad = ctx.createRadialGradient(-10, -10, 5, 0, 0, 45);
+        orbGrad.addColorStop(0, '#ffffff');
+        orbGrad.addColorStop(0.4, '#00d2ff');
+        orbGrad.addColorStop(1, '#0044aa');
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 40, 0, Math.PI*2);
+        ctx.fill();
+
+        // Inner glowing core eye
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 12 + Math.sin(t*8)*3, 0, Math.PI*2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // Vignette & Grain simulation
+    ctx.save();
+    let vig = ctx.createRadialGradient(320, 180, 150, 320, 180, 330);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.7)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0,0,640,360);
+    ctx.restore();
+}
+
+window.__seek = function(t) {
+    render(t);
+
+    // Fade in/out
+    const fadeDiv = document.getElementById('fade-div');
+    fadeDiv.style.opacity = XV.fade(t, window.__duration);
+
+    // Subtitles active words
+    const curWordIndices = XV.current(t, window.__words);
+    wordElements.forEach((el, idx) => {
+        if (curWordIndices.includes(idx)) {
+            el.classList.add('visible');
+        } else {
+            // keep visible once passed for smooth reading
+            if(window.__words[idx] && t > window.__words[idx].e) {
+                el.classList.add('visible');
+            } else {
+                el.classList.remove('visible');
+            }
+        }
+    });
+};
+</script>
+</body>
+</html>

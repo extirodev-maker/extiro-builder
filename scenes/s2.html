@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap');
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: #090912;
+  font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+  user-select: none;
+}
+#canvas-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  z-index: 1;
+}
+canvas {
+  display: block;
+}
+.overlay-ui {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  z-index: 10;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.subtitles {
+  position: absolute;
+  bottom: 50px;
+  left: 0;
+  width: 1280px;
+  text-align: center;
+  font-size: 38px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 4px 12px rgba(0,0,0,0.8), 0 0 30px rgba(168,85,247,0.6);
+  padding: 0 100px;
+  line-height: 1.4;
+}
+.subtitles span {
+  display: inline-block;
+  opacity: 0.15;
+  transform: translateY(10px);
+  transition: none;
+}
+.subtitles span.active {
+  opacity: 1;
+  transform: translateY(0);
+  color: #f3e8ff;
+  text-shadow: 0 0 20px #c084fc, 0 0 40px #a855f7;
+}
+#fade-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  background: #000;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div class="overlay-ui">
+  <div class="subtitles" id="subtitles"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const textNarration = "Bas apni pasand batao, aur dekho kaise magic se poora app ya game taiyar ho jata hai!";
+const wordsData = XV.words(textNarration, 0.3);
+window.__narration = textNarration;
+window.__words = wordsData;
+window.__duration = 6.0;
+
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+renderer.setSize(640, 360, false);
+renderer.domElement.style.width = '1280px';
+renderer.domElement.style.height = '720px';
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x090912, 0.015);
+
+const camera = new THREE.PerspectiveCamera(50, 1280 / 720, 0.1, 100);
+camera.position.set(0, 1, 12);
+
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xfff5ea, 2.5);
+dirLight.position.set(5, 10, 7);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+scene.add(dirLight);
+
+const pointLight = new THREE.PointLight(0xa855f7, 4, 15);
+pointLight.position.set(0, 2, 3);
+scene.add(pointLight);
+
+// Magical Wand
+const wandGroup = new THREE.Group();
+const wandStickGeo = new THREE.CylinderGeometry(0.04, 0.02, 3, 16);
+const wandStickMat = new THREE.MeshStandardMaterial({ color: 0x2b1d0c, roughness: 0.3, metalness: 0.1 });
+const wandStick = new THREE.Mesh(wandStickGeo, wandStickMat);
+wandStick.rotation.z = -Math.PI / 4;
+wandStick.position.set(-0.8, -0.8, 0);
+wandGroup.add(wandStick);
+
+const wandTipGeo = new THREE.SphereGeometry(0.15, 16, 16);
+const wandTipMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 1, roughness: 0.2 });
+const wandTip = new THREE.Mesh(wandTipGeo, wandTipMat);
+wandTip.position.set(-1.85, 0.15, 0);
+wandGroup.add(wandTip);
+scene.add(wandGroup);
+
+// Generated Items Group (App icons & 3D game elements)
+const itemsGroup = new THREE.Group();
+scene.add(itemsGroup);
+
+// Create 5 unique items: 3 app icons (rounded boxes), 2 3D game assets (crystal, torus knot, etc.)
+const itemMeshList = [];
+
+// App Icon 1: Rounded Game App
+const geom1 = new THREE.BoxGeometry(1.2, 1.2, 0.3);
+const mat1 = new THREE.MeshPhysicalMaterial({ color: 0xec4899, roughness: 0.2, metalness: 0.1, clearcoat: 1 });
+const mesh1 = new THREE.Mesh(geom1, mat1);
+mesh1.userData = { basePos: new THREE.Vector3(-3.5, 1.5, -1), rotSpeed: 0.5 };
+itemsGroup.add(mesh1);
+itemMeshList.push(mesh1);
+
+// App Icon 2: Productivity App
+const geom2 = new THREE.BoxGeometry(1.2, 1.2, 0.3);
+const mat2 = new THREE.MeshPhysicalMaterial({ color: 0x3b82f6, roughness: 0.2, metalness: 0.1, clearcoat: 1 });
+const mesh2 = new THREE.Mesh(geom2, mat2);
+mesh2.userData = { basePos: new THREE.Vector3(-1.5, 2.8, -2), rotSpeed: -0.4 };
+itemsGroup.add(mesh2);
+itemMeshList.push(mesh2);
+
+// 3D Game Element 1: Crystal / Diamond
+const geom3 = new THREE.OctahedronGeometry(0.8, 0);
+const mat3 = new THREE.MeshPhysicalMaterial({ color: 0xa855f7, roughness: 0.1, metalness: 0.2, transmission: 0.6, thickness: 1.2 });
+const mesh3 = new THREE.Mesh(geom3, mat3);
+mesh3.userData = { basePos: new THREE.Vector3(0, 1.8, 0), rotSpeed: 0.8 };
+itemsGroup.add(mesh3);
+itemMeshList.push(mesh3);
+
+// App Icon 3: Music/Media App
+const geom4 = new THREE.BoxGeometry(1.2, 1.2, 0.3);
+const mat4 = new THREE.MeshPhysicalMaterial({ color: 0x10b981, roughness: 0.2, metalness: 0.1, clearcoat: 1 });
+const mesh4 = new THREE.Mesh(geom4, mat4);
+mesh4.userData = { basePos: new THREE.Vector3(2.0, 2.5, -1.5), rotSpeed: 0.6 };
+itemsGroup.add(mesh4);
+itemMeshList.push(mesh4);
+
+// 3D Game Element 2: Torus Knot (Coin / Portal)
+const geom5 = new THREE.TorusKnotGeometry(0.6, 0.2, 64, 16);
+const mat5 = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2, metalness: 0.8, emissive: 0xd97706, emissiveIntensity: 0.3 });
+const mesh5 = new THREE.Mesh(geom5, mat5);
+mesh5.userData = { basePos: new THREE.Vector3(3.5, 0.8, -1), rotSpeed: 1.0 };
+itemsGroup.add(mesh5);
+itemMeshList.push(mesh5);
+
+// Magic Sparkles Particles
+const particleCount = 100;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(particleCount * 3);
+const particleScale = new Float32Array(particleCount);
+
+for(let i=0; i<particleCount*3; i+=3) {
+  particlePos[i] = (Math.random() - 0.5) * 8;
+  particlePos[i+1] = (Math.random() - 0.5) * 6;
+  particlePos[i+2] = (Math.random() - 0.5) * 5;
+  particleScale[i/3] = Math.random();
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+const particleMat = new THREE.PointsMaterial({
+  color: 0xfef08a,
+  size: 0.15,
+  transparent: true,
+  opacity: 0.8,
+  blending: THREE.AdditiveBlending
+});
+const particleSystem = new THREE.Points(particleGeo, particleMat);
+scene.add(particleSystem);
+
+// GSAP Timeline setup
+const tl = gsap.timeline({ paused: true });
+
+// Initial state: items are tiny and hidden at wand tip
+itemMeshList.forEach((mesh, idx) => {
+  mesh.scale.set(0, 0, 0);
+});
+
+// Wand motion choreography
+tl.to(wandGroup.position, { x: 2, y: 1, z: 0, duration: 4.5, ease: "power1.inOut" }, 0);
+tl.to(wandGroup.rotation, { z: 0.8, duration: 4.5, ease: "power1.inOut" }, 0);
+
+// Pop items sequentially as wand sweeps
+itemMeshList.forEach((mesh, idx) => {
+  const popTime = 0.8 + idx * 0.7;
+  tl.to(mesh.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: "back.out(1.7)" }, popTime);
+});
+
+// Camera subtle floating dolly
+tl.to(camera.position, { z: 10.5, y: 0.5, duration: 6, ease: "none" }, 0);
+
+// Subtitles DOM generation
+const subContainer = document.getElementById('subtitles');
+wordsData.forEach((wordObj, i) => {
+  const span = document.createElement('span');
+  span.textContent = wordObj.w + (i < wordsData.length - 1 ? ' ' : '');
+  span.id = 'sub-' + i;
+  subContainer.appendChild(span);
+});
+
+window.__seek = function(t) {
+  // Seek GSAP timeline
+  tl.time(t);
+
+  // Animate items floating & rotating based on t
+  itemMeshList.forEach((mesh, idx) => {
+    const floatOffset = Math.sin(t * 2 + idx) * 0.15;
+    mesh.position.copy(mesh.userData.basePos);
+    mesh.position.y += floatOffset;
+    mesh.rotation.x = t * mesh.userData.rotSpeed;
+    mesh.rotation.y = t * mesh.userData.rotSpeed * 0.8;
+  });
+
+  // Sparkles swirl around wand tip
+  const posArr = particleGeo.attributes.position.array;
+  for(let i=0; i<particleCount; i++) {
+    posArr[i*3+1] += Math.sin(t*5 + i) * 0.01;
+  }
+  particleGeo.attributes.position.needsUpdate = true;
+
+  // Update subtitles highlighting
+  wordsData.forEach((wordObj, i) => {
+    const span = document.getElementById('sub-' + i);
+    if (span) {
+      if (t >= wordObj.s && t <= wordObj.e) {
+        span.classList.add('active');
+      } else {
+        span.classList.remove('active');
+      }
+    }
+  });
+
+  // Fade in / out via XV.fade
+  const fadeAlpha = XV.fade(t, 6.0);
+  document.getElementById('fade-overlay').style.opacity = fadeAlpha;
+
+  renderer.render(scene, camera);
+};
+
+// Initial trigger for frame 0
+window.__seek(0);
+</script>
+
+</body>
+</html>

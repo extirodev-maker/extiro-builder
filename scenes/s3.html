@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #000;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+  #canvas-container {
+    width: 1280px;
+    height: 720px;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  canvas {
+    width: 1280px !important;
+    height: 720px !important;
+    display: block;
+  }
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+  }
+  .subtitles {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.8), 0 0 30px rgba(255,100,200,0.6);
+    text-align: center;
+    max-width: 1100px;
+    line-height: 1.3;
+  }
+  .subtitles span {
+    display: inline-block;
+    transition: color 0.15s, transform 0.15s;
+  }
+</style>
+<script src="/xv.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div class="overlay">
+  <div id="subtitles" class="subtitles"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+window.__narration = "Toh der kis baat ki? Aaj hi Extiro AI ke sath apna pehla app banao aur superstar ban jao!";
+window.__duration = 5.0;
+window.__words = [
+  {w: "Toh", s: 0.3, e: 0.5},
+  {w: "der", s: 0.5, e: 0.7},
+  {w: "kis", s: 0.7, e: 0.9},
+  {w: "baat", s: 0.9, e: 1.2},
+  {w: "ki?", s: 1.2, e: 1.5},
+  {w: "Aaj", s: 1.6, e: 1.9},
+  {w: "hi", s: 1.9, e: 2.1},
+  {w: "Extiro", s: 2.1, e: 2.5},
+  {w: "AI", s: 2.5, e: 2.8},
+  {w: "ke", s: 2.8, e: 2.9},
+  {w: "sath", s: 2.9, e: 3.2},
+  {w: "apna", s: 3.2, e: 3.4},
+  {w: "pehla", s: 3.4, e: 3.7},
+  {w: "app", s: 3.7, e: 4.0},
+  {w: "banao", s: 4.0, e: 4.3},
+  {w: "aur", s: 4.3, e: 4.5},
+  {w: "superstar", s: 4.5, e: 4.8},
+  {w: "ban", s: 4.8, e: 4.9},
+  {w: "jao!", s: 4.9, e: 5.2}
+];
+
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setSize(640, 360, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05020a);
+scene.fog = new THREE.FogExp2(0x05020a, 0.025);
+
+const camera = new THREE.PerspectiveCamera(50, 1280 / 720, 0.1, 100);
+camera.position.set(0, 2, 9);
+
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xfff0f5, 2.5);
+dirLight.position.set(5, 10, 7);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 1024;
+dirLight.shadow.mapSize.height = 1024;
+scene.add(dirLight);
+
+const pointLight = new THREE.PointLight(0xff33aa, 4, 15);
+pointLight.position.set(0, 3, 2);
+scene.add(pointLight);
+
+// --- PROCEDURAL HERO (Dancing Figure / Mascot) ---
+const heroGroup = new THREE.Group();
+scene.add(heroGroup);
+
+const matBody = new THREE.MeshPhysicalMaterial({
+  color: 0x7c3aed,
+  roughness: 0.2,
+  metalness: 0.8,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.1
+});
+
+const matGold = new THREE.MeshPhysicalMaterial({
+  color: 0xf59e0b,
+  roughness: 0.1,
+  metalness: 0.9,
+  clearcoat: 1.0
+});
+
+const matFace = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  roughness: 0.1,
+  emissive: 0xffffff,
+  emissiveIntensity: 0.2
+});
+
+// Head
+const headGeo = new THREE.SphereGeometry(0.6, 24, 24);
+const head = new THREE.Mesh(headGeo, matBody);
+head.position.y = 2.2;
+head.castShadow = true;
+heroGroup.add(head);
+
+// Visor/Face
+const visorGeo = new THREE.BoxGeometry(0.8, 0.3, 0.4);
+const visor = new THREE.Mesh(visorGeo, matFace);
+visor.position.set(0, 2.2, 0.45);
+heroGroup.add(visor);
+
+// Torso
+const torsoGeo = new THREE.CylinderGeometry(0.3, 0.45, 1.2, 16);
+const torso = new THREE.Mesh(torsoGeo, matBody);
+torso.position.y = 1.1;
+torso.castShadow = true;
+heroGroup.add(torso);
+
+// Limbs joints for animation
+const leftArmGroup = new THREE.Group();
+leftArmGroup.position.set(-0.6, 1.6, 0);
+heroGroup.add(leftArmGroup);
+const upperArmGeo = new THREE.CylinderGeometry(0.15, 0.12, 0.8, 12);
+upperArmGeo.translate(0, -0.4, 0);
+const leftArm = new THREE.Mesh(upperArmGeo, matBody);
+leftArm.castShadow = true;
+leftArmGroup.add(leftArm);
+
+const rightArmGroup = new THREE.Group();
+rightArmGroup.position.set(0.6, 1.6, 0);
+heroGroup.add(rightArmGroup);
+const rightArm = new THREE.Mesh(upperArmGeo, matBody);
+rightArm.castShadow = true;
+rightArmGroup.add(rightArm);
+
+const leftLegGroup = new THREE.Group();
+leftLegGroup.position.set(-0.25, 0.5, 0);
+heroGroup.add(leftLegGroup);
+const legGeo = new THREE.CylinderGeometry(0.15, 0.1, 0.9, 12);
+legGeo.translate(0, -0.45, 0);
+const leftLeg = new THREE.Mesh(legGeo, matBody);
+leftLeg.castShadow = true;
+leftLegGroup.add(leftLeg);
+
+const rightLegGroup = new THREE.Group();
+rightLegGroup.position.set(0.25, 0.5, 0);
+heroGroup.add(rightLegGroup);
+const rightLeg = new THREE.Mesh(legGeo, matBody);
+rightLeg.castShadow = true;
+rightLegGroup.add(rightLeg);
+
+
+// --- EXTIRO AI LOGO / TEXT RINGS ---
+const logoGroup = new THREE.Group();
+logoGroup.position.set(0, 4.2, -1);
+scene.add(logoGroup);
+
+const ringGeo = new THREE.TorusGeometry(2.2, 0.08, 16, 64);
+const ringMat = new THREE.MeshPhysicalMaterial({
+  color: 0xec4899,
+  roughness: 0.1,
+  metalness: 0.8,
+  emissive: 0xec4899,
+  emissiveIntensity: 0.5
+});
+const logoRing = new THREE.Mesh(ringGeo, ringMat);
+logoGroup.add(logoRing);
+
+// Center Star (Superstar element)
+const starGeo = new THREE.OctahedronGeometry(0.6, 0);
+const star = new THREE.Mesh(starGeo, matGold);
+logoGroup.add(star);
+
+
+// --- FIREWORKS & CONFETTI (Particles) ---
+const particleCount = 200;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(particleCount * 3);
+const particleColors = new Float32Array(particleCount * 3);
+const particleVel = [];
+
+const colorPalette = [
+  new THREE.Color(0xf43f5e),
+  new THREE.Color(0x8b5cf6),
+  new THREE.Color(0x38bdf8),
+  new THREE.Color(0xfbbf24),
+  new THREE.Color(0x34d399)
+];
+
+for(let i=0; i<particleCount; i++) {
+  particlePos[i*3] = (Math.random() - 0.5) * 10;
+  particlePos[i*3+1] = Math.random() * 6;
+  particlePos[i*3+2] = (Math.random() - 0.5) * 6 - 2;
+  
+  const col = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+  particleColors[i*3] = col.r;
+  particleColors[i*3+1] = col.g;
+  particleColors[i*3+2] = col.b;
+
+  particleVel.push({
+    x: (Math.random() - 0.5) * 2,
+    y: Math.random() * 3 + 1,
+    z: (Math.random() - 0.5) * 2,
+    rotSpeed: Math.random() * 5
+  });
+}
+
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+const particleMat = new THREE.PointsMaterial({
+  size: 0.15,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.9,
+  blending: THREE.AdditiveBlending
+});
+
+const fireworksParticles = new THREE.Points(particleGeo, particleMat);
+scene.add(fireworksParticles);
+
+// Floor platform
+const floorGeo = new THREE.CylinderGeometry(5, 5, 0.2, 32);
+const floorMat = new THREE.MeshStandardMaterial({
+  color: 0x1e1b4b,
+  roughness: 0.4,
+  metalness: 0.8
+});
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.position.y = -0.1;
+floor.receiveShadow = true;
+scene.add(floor);
+
+
+// --- SEEK FUNCTION ---
+window.__seek = function(t) {
+  const p = t / window.__duration;
+  
+  // Camera animation: dramatic push in and slight orbit
+  camera.position.x = Math.sin(t * 0.8) * 1.5;
+  camera.position.y = 2 + Math.sin(t * 1.5) * 0.3;
+  camera.position.z = 9 - t * 0.4;
+  camera.lookAt(0, 1.8, 0);
+
+  // Hero Dance motion
+  const danceSpeed = t * 12;
+  heroGroup.position.y = Math.abs(Math.sin(danceSpeed)) * 0.4;
+  heroGroup.rotation.y = Math.sin(t * 3) * 0.5;
+  heroGroup.rotation.z = Math.sin(danceSpeed) * 0.1;
+
+  leftArmGroup.rotation.z = 1.5 + Math.sin(danceSpeed) * 0.8;
+  rightArmGroup.rotation.z = -1.5 - Math.cos(danceSpeed) * 0.8;
+  
+  leftLegGroup.rotation.x = Math.sin(danceSpeed) * 0.5;
+  rightLegGroup.rotation.x = -Math.sin(danceSpeed) * 0.5;
+
+  head.rotation.y = Math.sin(t * 4) * 0.3;
+  head.rotation.z = Math.cos(danceSpeed) * 0.2;
+
+  // Logo animation
+  logoGroup.rotation.z = t * 1.5;
+  const scaleAnim = 1 + Math.sin(t * 5) * 0.1;
+  logoGroup.scale.set(scaleAnim, scaleAnim, scaleAnim);
+  star.rotation.x = t * 2;
+  star.rotation.y = t * 3;
+
+  // Particles animation (fireworks explosion loop)
+  const posArr = fireworksParticles.geometry.attributes.position.array;
+  for(let i=0; i<particleCount; i++) {
+    let vt = (t + i * 0.1) % 4.0;
+    let origX = Math.sin(i * 99) * 4;
+    let origZ = Math.cos(i * 33) * 3 - 2;
+    
+    posArr[i*3] = origX + Math.sin(vt * particleVel[i].x) * 1.5;
+    posArr[i*3+1] = (vt * particleVel[i].y) % 6;
+    posArr[i*3+2] = origZ + Math.cos(vt * particleVel[i].z) * 1.5;
+  }
+  fireworksParticles.geometry.attributes.position.needsUpdate = true;
+
+  // Subtitles / Words
+  const subContainer = document.getElementById('subtitles');
+  subContainer.innerHTML = XV.words(window.__narration, t);
+
+  // Render & Fade
+  renderer.render(scene, camera);
+  XV.fade(t, window.__duration);
+};
+</script>
+</body>
+</html>

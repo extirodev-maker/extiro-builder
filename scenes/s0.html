@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap');
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: #080b12;
+  font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+  user-select: none;
+}
+#canvas-container {
+  position: absolute;
+  width: 1280px;
+  height: 720px;
+}
+.overlay {
+  position: absolute;
+  top: 0; left: 0; width: 1280px; height: 720px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.caption {
+  position: absolute;
+  bottom: 60px;
+  width: 1280px;
+  text-align: center;
+  font-size: 38px;
+  font-weight: 700;
+  color: #f1f5f9;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.8);
+}
+.word {
+  display: inline-block;
+  opacity: 0.15;
+  transform: translateY(10px);
+  transition: none;
+  margin: 0 4px;
+}
+.word.active {
+  opacity: 1;
+  color: #38bdf8;
+  transform: translateY(0px) scale(1.05);
+  text-shadow: 0 0 25px rgba(56, 189, 248, 0.6);
+}
+#fade-layer {
+  position: absolute;
+  top:0; left:0; width:1280px; height:720px;
+  background: #000;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 100;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<div id="canvas-container">
+  <canvas id="stage" width="1280" height="720" style="width:1280px; height:720px;"></canvas>
+</div>
+
+<div class="overlay">
+  <div class="caption" id="caption"></div>
+</div>
+
+<div id="fade-layer"></div>
+
+<script>
+const narrationText = "Jab saari raat jag kar bhi bug fix na ho, aur dimag ka dahi ho jaye...";
+const wordsData = [
+  { w: "Jab", s: 0.3, e: 0.6 },
+  { w: "saari", s: 0.6, e: 0.9 },
+  { w: "raat", s: 0.9, e: 1.3 },
+  { w: "jag", s: 1.3, e: 1.6 },
+  { w: "kar", s: 1.6, e: 1.9 },
+  { w: "bhi", s: 1.9, e: 2.1 },
+  { w: "bug", s: 2.3, e: 2.7 },
+  { w: "fix", s: 2.7, e: 3.1 },
+  { w: "na", s: 3.1, e: 3.3 },
+  { w: "ho,", s: 3.3, e: 3.6 },
+  { w: "aur", s: 3.9, e: 4.2 },
+  { w: "dimag", s: 4.2, e: 4.7 },
+  { w: "ka", s: 4.7, e: 4.9 },
+  { w: "dahi", s: 5.0, e: 5.4 },
+  { w: "ho", s: 5.4, e: 5.7 },
+  { w: "jaye...", s: 5.7, e: 6.5 }
+];
+
+window.__duration = 7.0;
+window.__narration = narrationText;
+window.__words = wordsData;
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+
+// Setup HTML Caption Words
+const captionEl = document.getElementById('caption');
+captionEl.innerHTML = wordsData.map(item => `<span class="word">${item.w}</span>`).join('');
+const wordSpans = captionEl.querySelectorAll('.word');
+
+// GSAP timeline for visual elements
+const tl = gsap.timeline({ paused: true });
+
+// Scene State object for GSAP to tween
+const state = {
+  headTilt: 0,
+  handY: 0,
+  handX: 0,
+  eyeRedness: 0,
+  codeScroll: 0,
+  deskShake: 0,
+  coffeeLevel: 1.0,
+  furyGlow: 0,
+  matrixRainAlpha: 0.1
+};
+
+// Animations setup
+tl.to(state, { headTilt: 0.15, handY: -20, handX: -10, eyeRedness: 0.8, duration: 2.0, ease: "power2.inOut" }, 0.3)
+  .to(state, { deskShake: 1, furyGlow: 0.5, codeScroll: 150, duration: 1.5, ease: "rough({strength: 2, points: 20, template: linear, randomize: true})" }, 2.0)
+  .to(state, { headTilt: 0.25, handY: -35, handX: -15, eyeRedness: 1.0, furyGlow: 1.0, duration: 1.5, ease: "power1.inOut" }, 3.5)
+  .to(state, { deskShake: 2, matrixRainAlpha: 0.3, duration: 1.5, ease: "power2.in" }, 4.5);
+
+// Procedural Code Lines generator for laptop screen
+const codeLines = [
+  "const fixBug = (app) => {",
+  "  try { app.run(); }",
+  "  catch (e) {",
+  "    // TODO: Why is this null?",
+  "    console.log(e.stack);",
+  "    setInterval(() => fixBug(app), 1);",
+  "  }",
+  "}; // ERROR: Maximum call stack",
+  "Uncaught TypeError: Cannot read property",
+  "of undefined at Object.render (main.js:404)",
+  "SEGMENTATION FAULT. Core dumped.",
+  "WHY WONT YOU WORK PLEASE GOD NO"
+];
+
+function renderScene(t) {
+  ctx.clearRect(0, 0, 1280, 720);
+  
+  // Background - Dark Room with subtle window moonlight
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, 720);
+  bgGrad.addColorStop(0, '#05070a');
+  bgGrad.addColorStop(1, '#0d111a');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Window Moonlight
+  ctx.save();
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.03)';
+  ctx.beginPath();
+  ctx.moveTo(900, 0);
+  ctx.lineTo(1280, 0);
+  ctx.lineTo(1280, 720);
+  ctx.lineTo(600, 720);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Shake offset
+  const shakeX = (Math.sin(t * 30) * state.deskShake * 3);
+  const shakeY = (Math.cos(t * 25) * state.deskShake * 2);
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+
+  // Desk
+  ctx.fillStyle = '#151c28';
+  ctx.fillRect(100, 480, 1080, 240);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(100, 480, 1080, 15);
+
+  // Coffee Mug (Cold, untouched)
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(220, 410, 50, 70);
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.arc(245, 445, 18, 0, Math.PI * 2);
+  ctx.fill();
+  // Steam (none, it's cold/forgotten)
+
+  // Laptop Base
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.roundRect(440, 450, 400, 40, [4, 4, 0, 0]);
+  ctx.fill();
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(580, 465, 120, 15); // trackpad
+
+  // Laptop Screen Body
+  ctx.save();
+  ctx.translate(640, 450);
+  ctx.rotate(-0.05);
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(-180, -260, 360, 260, [8, 8, 0, 0]);
+  ctx.fill();
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Laptop Display (IDE / Red Errors)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-170, -250, 340, 240);
+  ctx.clip();
+
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(-170, -250, 340, 240);
+
+  // Code text scrolling up
+  ctx.font = '11px monospace';
+  const scrollOffset = (t * 30 + state.codeScroll) % (codeLines.length * 18);
+  codeLines.forEach((line, i) => {
+    let yPos = -230 + (i * 18) - (scrollOffset % 18);
+    if (line.includes("ERROR") || line.includes("Uncaught") || line.includes("WHY")) {
+      ctx.fillStyle = '#f43f5e';
+    } else if (line.includes("const") || line.includes("try")) {
+      ctx.fillStyle = '#38bdf8';
+    } else {
+      ctx.fillStyle = '#64748b';
+    }
+    ctx.fillText(line, -160, yPos);
+  });
+
+  // Fury Red Glow overlay on screen if stressed
+  if (state.furyGlow > 0) {
+    ctx.fillStyle = `rgba(244, 63, 94, ${state.furyGlow * 0.25})`;
+    ctx.fillRect(-170, -250, 340, 240);
+  }
+
+  ctx.restore();
+  ctx.restore(); // Laptop screen restored
+
+  // Character
+  // Torso / Hoodie
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.arc(640, 580, 110, Math.PI, 0, false);
+  ctx.fill();
+
+  // Neck
+  ctx.fillStyle = '#fbcfe8';
+  ctx.fillRect(625, 440, 30, 50);
+
+  // Head
+  ctx.save();
+  ctx.translate(640, 420);
+  ctx.rotate(state.headTilt);
+
+  // Face Base
+  ctx.fillStyle = '#fbcfe8';
+  ctx.beginPath();
+  ctx.arc(0, 0, 65, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Messy Hair (All-nighter style)
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(-65, -10);
+  ctx.bezierCurveTo(-80, -80, -30, -90, 0, -85);
+  ctx.bezierCurveTo(40, -90, 75, -70, 70, -20);
+  ctx.bezierCurveTo(85, -40, 80, -75, 40, -75);
+  ctx.bezierCurveTo(10, -85, -20, -75, -55, -50);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glasses (Stressed developer glasses)
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-42, -18, 35, 25);
+  ctx.strokeRect(7, -18, 35, 25);
+  ctx.beginPath();
+  ctx.moveTo(-7, -5);
+  ctx.lineTo(7, -5);
+  ctx.stroke();
+
+  // Tired Eyes (Red circles under eyes)
+  if (state.eyeRedness > 0) {
+    ctx.fillStyle = `rgba(225, 29, 72, ${state.eyeRedness * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(-24, 12, 10, 0, Math.PI * 2);
+    ctx.arc(24, 12, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Expression (Worried/Stressed Mouth)
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 35, 12, Math.PI, 0, false);
+  ctx.stroke();
+
+  // Hand on Head (Classic "Dimag ka dahi" pose)
+  ctx.save();
+  ctx.translate(state.handX, state.handY - 20);
+  
+  // Arm / Elbow going out
+  ctx.strokeStyle = '#fbcfe8';
+  ctx.lineWidth = 26;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(35, 40);
+  ctx.lineTo(70, -10);
+  ctx.lineTo(20, -40);
+  ctx.stroke();
+
+  // Hand holding head
+  ctx.fillStyle = '#fbcfe8';
+  ctx.beginPath();
+  ctx.arc(0, -35, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fingers clutching hair
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(-15, -50, 30, 10);
+
+  ctx.restore(); // Hand restored
+
+  ctx.restore(); // Head restored
+
+  // Floating frustration symbols (! ? bugs) when stressed
+  if (t > 3.0) {
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillStyle = '#f43f5e';
+    const floatAlpha = Math.min(1, (t - 3.0));
+    ctx.globalAlpha = floatAlpha;
+    ctx.fillText("?", 540 + Math.sin(t*10)*10, 260 - ((t-3.0)*30)%100);
+    ctx.fillText("!#$@", 720 + Math.cos(t*8)*10, 280 - ((t-3.0)*40)%120);
+    ctx.globalAlpha = 1.0;
+  }
+
+  ctx.restore(); // Shake restored
+
+  // Vignette overlay for dramatic dark room atmosphere
+  const vigGrad = ctx.createRadialGradient(640, 360, 300, 640, 360, 750);
+  vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  vigGrad.addColorStop(1, 'rgba(0,0,0,0.85)');
+  ctx.fillStyle = vigGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+}
+
+window.__seek = function(t) {
+  // Update GSAP timeline position
+  tl.time(t);
+
+  // Render canvas frame
+  renderScene(t);
+
+  // Handle Fade in/out
+  const fadeLayer = document.getElementById('fade-layer');
+  fadeLayer.style.opacity = XV.fade(t, window.__duration);
+
+  // Update Captions and Active Words using XV.current / word times
+  wordSpans.forEach((span, index) => {
+    const wordInfo = wordsData[index];
+    if (t >= wordInfo.s && t <= wordInfo.e + 0.2) {
+      span.classList.add('active');
+    } else {
+      span.classList.remove('active');
+    }
+  });
+};
+</script>
+</body>
+</html>
