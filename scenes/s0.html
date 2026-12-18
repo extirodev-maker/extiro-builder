@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #0f172a;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+}
+#canvas-container {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+}
+canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+}
+.overlay-text {
+    position: absolute;
+    bottom: 60px;
+    left: 0;
+    width: 1280px;
+    text-align: center;
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.8);
+    z-index: 20;
+    pointer-events: none;
+}
+.word {
+    display: inline-block;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+}
+.word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #38bdf8;
+    text-shadow: 0 0 20px rgba(56, 189, 248, 0.6);
+}
+#fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 100;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="canvas-container">
+    <canvas id="canvas"></canvas>
+</div>
+<div class="overlay-text" id="subtitle"></div>
+<div id="fade"></div>
+
+<script>
+const narrationText = "Arre bhai, coding karte karte dimag ka dahi ho gaya hai aur bugs khatam hi nahi ho rahe?";
+window.__narration = narrationText;
+window.__duration = 5.0;
+window.__words = XV.words(narrationText, 0.3, 4.6);
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = 1280;
+canvas.height = 720;
+
+// GSAP Timeline setup
+const tl = gsap.timeline({ paused: true });
+
+// Animation properties object for GSAP to tween
+const animProps = {
+    headTilt: 0,
+    headY: 0,
+    armRaise: 0,
+    screenGlitch: 0,
+    errorAlpha: 0,
+    steamY: 0,
+    steamAlpha: 0,
+    deskShake: 0
+};
+
+// Setup keyframes with GSAP
+tl.to(animProps, { headTilt: 0.15, headY: 20, armRaise: 1, deskShake: 2, duration: 1.0, ease: "power2.inOut" }, 0.2)
+  .to(animProps, { errorAlpha: 1, duration: 0.5 }, 0.5)
+  .to(animProps, { steamAlpha: 0.8, steamY: -60, duration: 2.0, repeat: 2, ease: "none" }, 0.8)
+  .to(animProps, { screenGlitch: 1, duration: 0.1, repeat: 5, yoyo: true }, 1.5)
+  .to(animProps, { headTilt: 0.18, headY: 25, deskShake: 4, duration: 1.5, ease: "sine.inOut" }, 1.5)
+  .to(animProps, { headTilt: 0.2, headY: 30, deskShake: 6, duration: 1.5, ease: "power1.in" }, 3.0);
+
+// Pre-generate static error messages for stability
+const errorMessages = [
+    "Uncaught TypeError: Cannot read property 'undefined' of null",
+    "Segmentation fault (core dumped)",
+    "Error: Infinite loop detected in main.js:404",
+    "Module build failed: SyntaxError: Unexpected token",
+    "Warning: React setState on unmounted component",
+    "FATAL: Database connection lost. Retrying...",
+    "NullPointerException at com.app.Main.run(Main.java:88)",
+    "ReferenceError: x is not defined"
+];
+
+const errors = errorMessages.map((msg, i) => ({
+    text: msg,
+    x: 450 + (i % 2) * 200 + (i * 13) % 50,
+    y: 180 + (i * 35),
+    alpha: XV.rng(i + 1) * 0.5 + 0.5
+}));
+
+function renderScene(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Shake offset
+    const shake = animProps.deskShake * (Math.sin(t * 30) * 0.5);
+    
+    ctx.save();
+    ctx.translate(shake, 0);
+
+    // --- BACKGROUND ---
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 720);
+    bgGrad.addColorStop(0, '#090d16');
+    bgGrad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Window / Posters in background
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(900, 80, 280, 320);
+    ctx.strokeStyle = '#374151';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(900, 80, 280, 320);
+
+    // Matrix rain faint in background window
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+    ctx.font = '12px monospace';
+    for(let i=0; i<10; i++) {
+        let wx = 920 + i * 25;
+        let wy = 100 + ((t * 50 + i * 40) % 280);
+        ctx.fillText(i % 2 === 0 ? '10101' : '01010', wx, wy);
+    }
+
+    // Bookshelf
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(80, 120, 220, 380);
+    ctx.fillStyle = '#374151';
+    ctx.fillRect(80, 240, 220, 15);
+    ctx.fillRect(80, 380, 220, 15);
+
+    // Books
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(100, 180, 25, 60);
+    ctx.fillStyle = '#3b82f6'; ctx.fillRect(130, 170, 30, 70);
+    ctx.fillStyle = '#10b981'; ctx.fillRect(170, 190, 20, 50);
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(200, 175, 35, 65);
+
+    // --- DESK ---
+    ctx.fillStyle = '#331a00';
+    ctx.fillRect(200, 480, 880, 40);
+    ctx.fillStyle = '#4d2600';
+    ctx.fillRect(200, 470, 880, 12);
+    // Desk legs
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(240, 520, 30, 200);
+    ctx.fillRect(1010, 520, 30, 200);
+
+    // --- LAPTOP ---
+    // Laptop Base
+    ctx.fillStyle = '#9ca3af';
+    ctx.beginPath();
+    ctx.moveTo(480, 470);
+    ctx.lineTo(800, 470);
+    ctx.lineTo(860, 510);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#4b5563';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Laptop Screen Frame
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(470, 150, 340, 320);
+    ctx.strokeStyle = '#4b5563';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(470, 150, 340, 320);
+
+    // Laptop Screen Display (Code & Errors)
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(485, 165, 310, 290);
+
+    if (animProps.errorAlpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = animProps.errorAlpha;
+        
+        // Red glow background on screen
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+        ctx.fillRect(485, 165, 310, 290);
+
+        // Render code lines
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '10px monospace';
+        for(let i=0; i<12; i++) {
+            ctx.fillText(`const line_${i} = process.compile();`, 495, 185 + i * 22);
+        }
+
+        // Render Red Error Messages
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 11px monospace';
+        errors.forEach((err, idx) => {
+            let glitchX = err.x + (animProps.screenGlitch > 0 ? (Math.random() * 6 - 3) : 0);
+            if (idx * 0.08 < t) {
+                ctx.fillText(`[ERROR] ${err.text.substring(0, 35)}...`, 490, 195 + idx * 30);
+            }
+        });
+
+        ctx.restore();
+    }
+
+    // --- DEVELOPER (CHARACTER) ---
+    ctx.save();
+    ctx.translate(640, 380 + animProps.headY);
+
+    // Body / Hoodie
+    ctx.fillStyle = '#1e3a8a';
+    ctx.beginPath();
+    ctx.arc(0, 70, 75, Math.PI, 2 * Math.PI);
+    ctx.fill();
+
+    // Shoulders
+    ctx.fillStyle = '#1d4ed8';
+    ctx.beginPath();
+    ctx.ellipse(0, 100, 110, 50, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head (Rotated forward/down in frustration)
+    ctx.save();
+    ctx.rotate(animProps.headTilt);
+
+    // Face / Skin
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(0, 0, 45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Messy Hair
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.arc(0, -10, 48, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.fill();
+    // Extra messy hair tufts
+    ctx.fillRect(-35, -50, 15, 20);
+    ctx.fillRect(-10, -55, 20, 25);
+    ctx.fillRect(15, -48, 18, 22);
+
+    // Eyes closed in frustration (Angry eyebrows)
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 4;
+    // Left brow & eye
+    ctx.beginPath();
+    ctx.moveTo(-22, -8);
+    ctx.lineTo(-8, -2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-20, 5);
+    ctx.lineTo(-10, 5);
+    ctx.stroke();
+
+    // Right brow & eye
+    ctx.beginPath();
+    ctx.moveTo(8, -2);
+    ctx.lineTo(22, -8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(10, 5);
+    ctx.lineTo(20, 5);
+    ctx.stroke();
+
+    // Frustrated mouth (zigzag or downturned)
+    ctx.beginPath();
+    ctx.moveTo(-12, 22);
+    ctx.lineTo(-4, 28);
+    ctx.lineTo(4, 22);
+    ctx.lineTo(12, 28);
+    ctx.stroke();
+
+    // Hands holding the head (Palms on ears)
+    // Left Hand
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(-55, -5, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Right Hand
+    ctx.beginPath();
+    ctx.arc(55, -5, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore(); // Restore head rotation
+    ctx.restore(); // Restore character translation
+
+    // --- FRUSTRATION STEAM / SWEAT ---
+    if (animProps.animAlpha > 0 || animProps.steamAlpha > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.font = 'bold 24px sans-serif';
+        let sweatY = 260 + animProps.steamY;
+        ctx.fillText("💢", 690, sweatY);
+        ctx.fillText("💻", 730, sweatY - 20);
+        ctx.restore();
+    }
+
+    // Coffee mug on desk with steam
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(840, 430, 35, 45);
+    ctx.strokeStyle = '#d1d5db';
+    ctx.strokeRect(840, 430, 35, 45);
+    // Mug handle
+    ctx.beginPath();
+    ctx.arc(875, 445, 8, -Math.PI/2, Math.PI/2);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Coffee steam lines
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200, 200, 200, 0.4)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    let sOffset = Math.sin(t * 5) * 8;
+    ctx.moveTo(852, 420);
+    ctx.quadraticCurveTo(852 + sOffset, 400, 852, 380);
+    ctx.moveTo(862, 420);
+    ctx.quadraticCurveTo(862 - sOffset, 400, 862, 380);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore(); // Restore shake
+
+    // --- FADE OVERLAY ---
+    const fadeEl = document.getElementById('fade');
+    fadeEl.style.opacity = XV.fade(t, 5.0);
+
+    // --- SUBTITLES ---
+    const subContainer = document.getElementById('subtitle');
+    if (subContainer.children.length === 0) {
+        subContainer.innerHTML = window.__words.map(w => `<span class="word">${w.w}</span>`).join(' ');
+    }
+    const wordSpans = subContainer.getElementsByClassName('word');
+    window.__words.forEach((w, idx) => {
+        if (wordSpans[idx]) {
+            if (t >= w.s && t <= w.e + 0.2) {
+                wordSpans[idx].classList.add('active');
+            } else {
+                wordSpans[idx].classList.remove('active');
+            }
+        }
+    });
+}
+
+window.__seek = function(t) {
+    t = XV.clamp(t, 0, window.__duration);
+    tl.time(t);
+    renderScene(t);
+};
+
+// Initial render at t=0
+window.__seek(0);
+</script>
+</body>
+</html>
