@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #060919;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+  }
+  #canvas-container {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+    top: 0; left: 0;
+  }
+  canvas {
+    width: 1280px !important;
+    height: 720px !important;
+    display: block;
+  }
+  .ui-layer {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+    top: 0; left: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+  }
+  .caption {
+    font-size: 38px;
+    font-weight: 900;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 30px rgba(99,102,241,0.6);
+    max-width: 1100px;
+    line-height: 1.4;
+    letter-spacing: -0.5px;
+  }
+  .caption span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  .badge {
+    position: absolute;
+    top: 50px;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(236, 72, 153, 0.2));
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 10px 24px;
+    border-radius: 40px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #38bdf8;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<div id="canvas-container">
+  <canvas id="cv"></canvas>
+</div>
+
+<div class="ui-layer">
+  <div class="badge" id="app-badge">✨ Extiro AI Engine</div>
+  <div class="caption" id="caption-box"></div>
+</div>
+
+<div id="fade-overlay"></div>
+
+<script>
+window.__duration = 6.0;
+window.__narration = "Coding ki koi zarurat nahi! Extiro AI ke sath apne ideas ko sach karo aur aaj hi apni app duniya ke samne lao.";
+window.__words = [
+  {w: "Coding", s: 0.3, e: 0.7},
+  {w: "ki", s: 0.75, e: 0.9},
+  {w: "koi", s: 0.95, e: 1.2},
+  {w: "zarurat", s: 1.25, e: 1.7},
+  {w: "nahi!", s: 1.75, e: 2.1},
+  {w: "Extiro", s: 2.3, e: 2.7},
+  {w: "AI", s: 2.75, e: 3.0},
+  {w: "ke", s: 3.05, e: 3.2},
+  {w: "sath", s: 3.25, e: 3.5},
+  {w: "apne", s: 3.55, e: 3.8},
+  {w: "ideas", s: 3.85, e: 4.2},
+  {w: "ko", s: 4.25, e: 4.35},
+  {w: "sach", s: 4.4, e: 4.65},
+  {w: "karo", s: 4.7, e: 5.0},
+  {w: "aur", s: 5.05, e: 5.2},
+  {w: "aaj", s: 5.25, e: 5.45},
+  {w: "hi", s: 5.5, e: 5.65},
+  {w: "apni", s: 5.7, e: 5.95},
+  {w: "app", s: 6.0, e: 6.3},
+  {w: "duniya", s: 6.35, e: 6.65},
+  {w: "ke", s: 6.7, e: 6.8},
+  {w: "samne", s: 6.85, e: 7.1},
+  {w: "lao.", s: 7.15, e: 7.5}
+];
+
+// Adjust duration based on words
+window.__duration = 7.8;
+
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+canvas.width = 1280;
+canvas.height = 720;
+
+// Setup Caption HTML
+const captionBox = document.getElementById('caption-box');
+window.__words.forEach(wordObj => {
+  const span = document.createElement('span');
+  span.innerText = wordObj.w + " ";
+  captionBox.appendChild(span);
+});
+const wordSpans = captionBox.querySelectorAll('span');
+
+// GSAP Master Timeline
+const tl = gsap.timeline({ paused: true });
+
+// Badge Animation
+tl.to('#app-badge', { opacity: 1, y: 0, duration: 0.6, ease: 'back.out(1.7)' }, 0.2);
+
+// Word-by-word animation synced with __words
+window.__words.forEach((wordObj, i) => {
+  tl.to(wordSpans[i], {
+    opacity: 1,
+    y: 0,
+    duration: 0.25,
+    ease: 'power2.out'
+  }, wordObj.s);
+});
+
+// Scene Graphics Objects Setup (Deterministic via XV.rng)
+const rng = new XV.rng(42);
+
+// Stars background
+const stars = [];
+for(let i=0; i<120; i++) {
+  stars.push({
+    x: rng.next() * 1280,
+    y: rng.next() * 720,
+    r: rng.next() * 2 + 0.5,
+    alpha: rng.next() * 0.8 + 0.2,
+    twinkleSpeed: rng.next() * 3 + 1
+  });
+}
+
+// Clouds background & foreground layers
+const cloudsBg = [];
+for(let i=0; i<15; i++) {
+  cloudsBg.push({
+    x: rng.next() * 1600 - 200,
+    y: 450 + rng.next() * 250,
+    w: rng.next() * 300 + 200,
+    h: rng.next() * 120 + 80,
+    speed: rng.next() * 10 + 5,
+    opacity: rng.next() * 0.4 + 0.2
+  });
+}
+
+const cloudsFg = [];
+for(let i=0; i<10; i++) {
+  cloudsFg.push({
+    x: rng.next() * 1600 - 200,
+    y: 550 + rng.next() * 200,
+    w: rng.next() * 400 + 300,
+    h: rng.next() * 150 + 100,
+    speed: rng.next() * 25 + 15,
+    opacity: rng.next() * 0.7 + 0.3
+  });
+}
+
+// Sparkles / UI nodes floating around the rocket
+const sparkles = [];
+for(let i=0; i<30; i++) {
+  sparkles.push({
+    x: rng.next() * 1280,
+    y: rng.next() * 720,
+    size: rng.next() * 6 + 2,
+    vy: rng.next() * 40 + 20,
+    vx: (rng.next() - 0.5) * 20,
+    alpha: rng.next()
+  });
+}
+
+window.__seek = function(t) {
+  // 1. Control GSAP timeline
+  tl.time(t);
+
+  // 2. Clear & Background Gradient (Space to atmosphere)
+  ctx.clearRect(0, 0, 1280, 720);
+  
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, 720);
+  bgGrad.addColorStop(0, '#030712');
+  bgGrad.addColorStop(0.5, '#0f172a');
+  bgGrad.addColorStop(1, '#1e1b4b');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // 3. Draw Stars
+  stars.forEach(s => {
+    ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha * (0.5 + 0.5 * Math.sin(t * s.twinkleSpeed))})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 4. Draw Background Clouds
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.15)';
+  cloudsBg.forEach(c => {
+    let cx = (c.x + t * c.speed) % 1600 - 200;
+    ctx.beginPath();
+    ctx.ellipse(cx, c.y, c.w, c.h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 5. Rocket / App Icon Animation Calculation
+  // Rocket enters from bottom/clouds, hovers gracefully in center
+  const rocketProgress = XV.clamp(t / 4.0, 0, 1);
+  const easeRocketY = XV.E.outCubic(rocketProgress);
+  const baseRocketY = 320;
+  const hoverOffset = Math.sin(t * 3) * 12;
+  const rocketY = 800 * (1 - easeRocketY) + baseRocketY + hoverOffset;
+  const rocketX = 640 + Math.sin(t * 1.5) * 15;
+  const rocketRot = Math.sin(t * 2) * 0.05;
+
+  // Draw Rocket Exhaust / Glow
+  if (t > 0.5) {
+    const flameH = 60 + Math.sin(t * 20) * 15;
+    const flameGrad = ctx.createRadialGradient(rocketX, rocketY + 70, 5, rocketX, rocketY + 70 + flameH, 40);
+    flameGrad.addColorStop(0, 'rgba(56, 189, 248, 0.9)');
+    flameGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.5)');
+    flameGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = flameGrad;
+    ctx.beginPath();
+    ctx.ellipse(rocketX, rocketY + 80 + flameH/2, 25, flameH, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draw App Icon / 3D Stylized Rocket Body
+  ctx.save();
+  ctx.translate(rocketX, rocketY);
+  ctx.rotate(rocketRot);
+
+  // Outer glow aura
+  const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
+  aura.addColorStop(0, 'rgba(99, 102, 241, 0.4)');
+  aura.addColorStop(1, 'rgba(99, 102, 241, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 120, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rocket Body (App Icon capsule style)
+  const bodyGrad = ctx.createLinearGradient(-40, -80, 40, 80);
+  bodyGrad.addColorStop(0, '#818cf8');
+  bodyGrad.addColorStop(0.5, '#4f46e5');
+  bodyGrad.addColorStop(1, '#312e81');
+  
+  ctx.shadowColor = 'rgba(99, 102, 241, 0.8)';
+  ctx.shadowBlur = 30;
+  
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(-45, -75, 90, 150, [45, 45, 30, 30]);
+  ctx.fill();
+
+  // Rocket Window (App screen preview)
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(0, -25, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Window Glow / UI inside screen
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(0, -25, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wings / Fins
+  ctx.fillStyle = '#f43f5e';
+  // Left Fin
+  ctx.beginPath();
+  ctx.moveTo(-40, 20);
+  ctx.lineTo(-75, 60);
+  ctx.lineTo(-40, 50);
+  ctx.closePath();
+  ctx.fill();
+
+  // Right Fin
+  ctx.beginPath();
+  ctx.moveTo(40, 20);
+  ctx.lineTo(75, 60);
+  ctx.lineTo(40, 50);
+  ctx.closePath();
+  ctx.fill();
+
+  // Center decorative AI badge on body
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('AI', 0, 35);
+
+  ctx.restore();
+
+  // 6. Draw Foreground Clouds (Moving faster over bottom)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  cloudsFg.forEach(c => {
+    let cx = (c.x + t * c.speed * 1.5) % 1600 - 200;
+    ctx.beginPath();
+    ctx.ellipse(cx, c.y, c.w, c.h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Top/Bottom atmospheric soft glow overlay
+  const atmGrad = ctx.createLinearGradient(0, 500, 0, 720);
+  atmGrad.addColorStop(0, 'rgba(30, 27, 75, 0)');
+  atmGrad.addColorStop(1, 'rgba(15, 23, 42, 0.9)');
+  ctx.fillStyle = atmGrad;
+  ctx.fillRect(0, 500, 1280, 220);
+
+  // 7. Sparkles / Floating Code Particles
+  sparkles.forEach((sp, idx) => {
+    let sy = (sp.y - t * sp.vy) % 720;
+    if (sy < 0) sy += 720;
+    let sx = (sp.x + Math.sin(t + idx) * 20);
+    
+    ctx.fillStyle = idx % 2 === 0 ? 'rgba(56, 189, 248, 0.8)' : 'rgba(236, 72, 153, 0.8)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sp.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 8. Fade In / Out using XV.fade
+  const fadeAlpha = XV.fade(t, window.__duration);
+  document.getElementById('fade-overlay').style.opacity = fadeAlpha;
+};
+</script>
+
+</body>
+</html>

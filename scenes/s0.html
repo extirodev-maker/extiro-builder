@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #030712;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    user-select: none;
+}
+#canvas {
+    width: 1280px;
+    height: 720px;
+    display: block;
+}
+#overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 70px;
+    box-sizing: border-box;
+}
+.subtitles {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 30px rgba(99, 102, 241, 0.6);
+    max-width: 1000px;
+    line-height: 1.4;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3em;
+}
+.word {
+    display: inline-block;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+}
+.word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #818cf8;
+    text-shadow: 0 0 25px rgba(129, 140, 248, 0.8), 0 0 10px rgba(255,255,255,0.9);
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="960" height="540"></canvas>
+<div id="overlay">
+    <div class="subtitles" id="subtitles"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { preserveDrawingBuffer: true });
+
+window.__narration = "Milie Extiro AI se, jo aapke mobile ke andar hi ek poora software engineer aur designer hai.";
+window.__duration = 5.0;
+window.__words = XV.words(window.__narration, 0.3, 4.6);
+
+const subContainer = document.getElementById('subtitles');
+subContainer.innerHTML = window.__words.map(w => `<span class="word" data-s="${w.s}" data-e="${w.e}">${w.w}</span>`).join(' ');
+const wordElements = subContainer.querySelectorAll('.word');
+
+// Generate deterministic particles
+const rng = new XV.rng(42);
+const particles = [];
+for(let i=0; i<120; i++) {
+    particles.push({
+        x: rng.random() * 960,
+        y: rng.random() * 540,
+        vx: (rng.random() - 0.5) * 0.5,
+        vy: (rng.random() - 0.5) * 0.5,
+        size: rng.random() * 2.5 + 0.5,
+        alpha: rng.random() * 0.7 + 0.2,
+        phase: rng.random() * Math.PI * 2
+    });
+}
+
+// GSAP timeline for visual elements properties
+const animData = {
+    phoneScale: 0,
+    phoneY: 200,
+    phoneRot: 0.2,
+    coreProgress: 0,
+    uiOpacity: 0,
+    glowIntensity: 0
+};
+
+const tl = gsap.timeline({ paused: true });
+tl.to(animData, { phoneScale: 1, phoneY: 0, phoneRot: 0, duration: 1.2, ease: "back.out(1.4)" }, 0.2)
+  .to(animData, { coreProgress: 1, duration: 1.5, ease: "power2.out" }, 0.8)
+  .to(animData, { uiOpacity: 1, glowIntensity: 1, duration: 1.0, ease: "power1.out" }, 1.5);
+
+function renderScene(t) {
+    tl.time(t);
+    ctx.clearRect(0, 0, 960, 540);
+
+    // Background Gradient & Grid
+    let bgGrad = ctx.createRadialGradient(480, 270, 50, 480, 270, 600);
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 960, 540);
+
+    // Subtle grid lines
+    ctx.strokeStyle = 'rgba(99, 102, 241, 0.05)';
+    ctx.lineWidth = 1;
+    let gridSize = 40;
+    let offset = (t * 10) % gridSize;
+    ctx.beginPath();
+    for(let x = 0; x <= 960; x += gridSize) {
+        ctx.moveTo(x, 0); ctx.lineTo(x, 540);
+    }
+    for(let y = 0; y <= 540; y += gridSize) {
+        ctx.moveTo(0, y + offset); ctx.lineTo(960, y + offset);
+    }
+    ctx.stroke();
+
+    // Particles
+    particles.forEach(p => {
+        let px = (p.x + p.vx * t * 20) % 960;
+        let py = (p.y + p.vy * t * 20) % 540;
+        if(px < 0) px += 960;
+        if(py < 0) py += 540;
+        let currentAlpha = p.alpha * (0.5 + 0.5 * Math.sin(t * 3 + p.phase));
+        
+        ctx.fillStyle = `rgba(129, 140, 248, ${currentAlpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.save();
+    ctx.translate(480, 270 + animData.phoneY);
+    ctx.scale(animData.phoneScale, animData.phoneScale);
+    ctx.rotate(animData.phoneRot);
+
+    // Phone Shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.roundRect(-135, -245, 270, 490, 36);
+    ctx.shadowColor = 'rgba(99, 102, 241, 0.4)';
+    ctx.shadowBlur = 40 + animData.glowIntensity * 20;
+    ctx.fill();
+    ctx.restore();
+
+    // Phone Body (Outer Metal)
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(-130, -240, 260, 480, 32);
+    ctx.fill();
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Phone Screen
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-120, -230, 240, 460, 24);
+    ctx.clip();
+
+    // Screen BG
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(-120, -230, 240, 460);
+
+    // AI Core Portal Effect inside screen
+    if(animData.coreProgress > 0) {
+        let cp = animData.coreProgress;
+        
+        // Portal rays
+        ctx.save();
+        ctx.translate(0, 0);
+        let rayCount = 12;
+        for(let i=0; i<rayCount; i++) {
+            let angle = (i / rayCount) * Math.PI * 2 + t * 0.5;
+            let rayGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 180 * cp);
+            rayGrad.addColorStop(0, 'rgba(129, 140, 248, 0.4)');
+            rayGrad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            
+            ctx.fillStyle = rayGrad;
+            ctx.beginPath();
+            ctx.moveTo(0,0);
+            ctx.arc(0, 0, 180 * cp, angle - 0.15, angle + 0.15);
+            ctx.closePath();
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // Core Sphere / Hologram Node
+        let coreRadius = 40 * cp;
+        let coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreRadius);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.3, '#818cf8');
+        coreGrad.addColorStop(0.7, '#6366f1');
+        coreGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, coreRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbiting rings
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 70 * cp, 25 * cp, t * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(129, 140, 248, 0.8)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 25 * cp, 70 * cp, -t * 1.2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Floating UI elements emerging from core
+        if(animData.uiOpacity > 0) {
+            ctx.globalAlpha = animData.uiOpacity;
+            
+            // Code block wireframe 1
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(-90, -180, 180, 50, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // Code lines
+            ctx.fillStyle = 'rgba(129, 140, 248, 0.8)';
+            ctx.fillRect(-75, -165, 80, 6);
+            ctx.fillRect(-75, -145, 120, 6);
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.8)';
+            ctx.fillRect(-75, -125, 50, 6);
+
+            // Design UI wireframe 2
+            ctx.fillStyle = 'rgba(236, 72, 153, 0.1)';
+            ctx.strokeStyle = 'rgba(236, 72, 153, 0.6)';
+            ctx.beginPath();
+            ctx.roundRect(-90, 90, 180, 90, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // UI Elements representation
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.8)';
+            ctx.beginPath();
+            ctx.arc(-55, 120, 15, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.fillRect(-30, 115, 60, 8);
+            ctx.fillRect(-30, 132, 40, 6);
+            
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    // Screen Glass Reflection
+    let reflGrad = ctx.createLinearGradient(-120, -230, 120, 230);
+    reflGrad.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+    reflGrad.addColorStop(0.3, 'rgba(255, 255, 255, 0.02)');
+    reflGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = reflGrad;
+    ctx.beginPath();
+    ctx.roundRect(-120, -230, 240, 460, 24);
+    ctx.fill();
+
+    ctx.restore(); // Restore screen clip
+
+    // Phone Notch / Speaker
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-40, -232, 80, 12, 6);
+    ctx.fill();
+
+    ctx.restore(); // Restore phone transform
+
+    // Vignette & Grain
+    XV.vignette(ctx, 960, 540, 0.4);
+    XV.grain(ctx, 960, 540, 0.03, t);
+
+    // Fade in/out
+    XV.fade(ctx, 960, 540, t, window.__duration);
+}
+
+window.__seek = function(t) {
+    renderScene(t);
+
+    // Sync subtitles
+    wordElements.forEach(el => {
+        const s = parseFloat(el.getAttribute('data-s'));
+        const e = parseFloat(el.getAttribute('data-e'));
+        if (t >= s && t <= e + 0.1) {
+            el.classList.add('active');
+        } else {
+            el.classList.remove('active');
+        }
+    });
+};
+</script>
+</body>
+</html>
