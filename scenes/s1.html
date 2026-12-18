@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: #080b12;
+  font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+  user-select: none;
+}
+
+#canvas-container {
+  position: absolute;
+  width: 1280px;
+  height: 720px;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ui-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 60px;
+  box-sizing: border-box;
+}
+
+.narration-box {
+  width: 1100px;
+  min-height: 90px;
+  background: rgba(10, 14, 26, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 242, 254, 0.25);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(0, 242, 254, 0.08);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 40px;
+  text-align: center;
+  z-index: 10;
+}
+
+.narration-text {
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.4;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+}
+
+.word {
+  display: inline-block;
+  opacity: 0.2;
+  transform: translateY(6px);
+  transition: none;
+  margin: 0 4px;
+}
+
+.word.highlight {
+  opacity: 1;
+  transform: translateY(0);
+  color: #00f2fe;
+  text-shadow: 0 0 20px rgba(0, 242, 254, 0.6), 0 0 40px rgba(0, 242, 254, 0.3);
+}
+
+/* Floating badge for magic feature */
+.feature-badge {
+  position: absolute;
+  top: 50px;
+  right: 60px;
+  background: linear-gradient(135deg, rgba(0,242,254,0.1), rgba(79,70,229,0.2));
+  border: 1px solid rgba(0,242,254,0.4);
+  padding: 10px 24px;
+  border-radius: 30px;
+  color: #00f2fe;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 1px;
+  box-shadow: 0 0 30px rgba(0,242,254,0.2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+.badge-dot {
+  width: 8px;
+  height: 8px;
+  background: #00f2fe;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #00f2fe;
+}
+</style>
+
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script type="importmap">
+{"imports":{
+  "three": "/node_modules/three/build/three.module.js",
+  "three/addons/": "/node_modules/three/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="ui-layer">
+  <div class="feature-badge" id="featureBadge">
+    <div class="badge-dot"></div> ZERO CODE AI ENGINE
+  </div>
+  <div class="narration-box">
+    <div class="narration-text" id="narrationContainer"></div>
+  </div>
+</div>
+
+<div id="fadeOverlay" style="position:absolute;top:0;left:0;width:1280px;height:720px;background:#000;pointer-events:none;opacity:1;z-index:100;"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+window.__narration = "Ab bina kisi coding knowledge ke, bas ek click mein banayiye koi bhi app ya game!";
+window.__duration = 5.5;
+
+const rawWords = window.__narration.split(" ");
+window.__words = XV.words(window.__narration, 0.3, 0.12);
+
+// Populate narration HTML
+const container = document.getElementById('narrationContainer');
+rawWords.forEach((w, i) => {
+  const span = document.createElement('span');
+  span.className = 'word';
+  span.id = `word-${i}`;
+  span.innerText = w + " ";
+  container.appendChild(span);
+});
+
+// --- THREE.JS SCENE SETUP ---
+const canvasContainer = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x080b12, 0.015);
+
+const camera = new THREE.PerspectiveCamera(45, 1280 / 720, 0.1, 1000);
+camera.position.set(0, 2, 12);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+canvasContainer.appendChild(renderer.domElement);
+
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(5, 10, 7);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+scene.add(dirLight);
+
+const blueLight = new THREE.PointLight(0x00f2fe, 5, 20);
+blueLight.position.set(-4, 2, 3);
+scene.add(blueLight);
+
+const purpleLight = new THREE.PointLight(0x7928ca, 4, 20);
+purpleLight.position.set(4, 2, 3);
+scene.add(purpleLight);
+
+// --- PROCEDURAL ROBOT & MAGIC ELEMENTS ---
+const robotGroup = new THREE.Group();
+robotGroup.position.set(-2.5, -1.5, 0);
+scene.add(robotGroup);
+
+// Robot Body (Cute stylized bot)
+const bodyMat = new THREE.MeshPhysicalMaterial({
+  color: 0x1e293b,
+  metalness: 0.8,
+  roughness: 0.2,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.1
+});
+
+const accentMat = new THREE.MeshPhysicalMaterial({
+  color: 0x00f2fe,
+  emissive: 0x00f2fe,
+  emissiveIntensity: 0.6,
+  metalness: 0.5,
+  roughness: 0.1
+});
+
+const whiteMat = new THREE.MeshPhysicalMaterial({
+  color: 0xf8fafc,
+  metalness: 0.1,
+  roughness: 0.1
+});
+
+// Torso
+const torsoGeo = new THREE.CylinderGeometry(0.8, 0.6, 1.4, 32);
+const torso = new THREE.Mesh(torsoGeo, bodyMat);
+torso.castShadow = true;
+robotGroup.add(torso);
+
+// Chest Core Light
+const coreGeo = new THREE.SphereGeometry(0.3, 32, 32);
+const coreMesh = new THREE.Mesh(coreGeo, accentMat);
+coreMesh.position.set(0, 0, 0.5);
+robotGroup.add(coreMesh);
+
+// Head
+const headGeo = new THREE.SphereGeometry(0.8, 32, 32);
+const head = new THREE.Mesh(headGeo, bodyMat);
+head.position.set(0, 1.3, 0);
+head.castShadow = true;
+robotGroup.add(head);
+
+// Eyes (Visor)
+const visorGeo = new THREE.BoxGeometry(1.0, 0.3, 0.4);
+const visor = new THREE.Mesh(visorGeo, accentMat);
+visor.position.set(0, 1.3, 0.65);
+robotGroup.add(visor);
+
+// Right Arm (Holding wand)
+const armRightGroup = new THREE.Group();
+armRightGroup.position.set(1.0, 0.4, 0);
+robotGroup.add(armRightGroup);
+
+const upperArmGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.8, 16);
+const upperArm = new THREE.Mesh(upperArmGeo, bodyMat);
+upperArm.position.set(0, -0.4, 0);
+armRightGroup.add(upperArm);
+
+// Wand
+const wandGroup = new THREE.Group();
+wandGroup.position.set(0, -0.9, 0.2);
+armRightGroup.add(wandGroup);
+
+const wandStickGeo = new THREE.CylinderGeometry(0.04, 0.02, 1.8, 16);
+const wandStick = new THREE.Mesh(wandStickGeo, whiteMat);
+wandStick.rotation.x = Math.PI / 4;
+wandGroup.add(wandStick);
+
+const wandTipGeo = new THREE.SphereGeometry(0.15, 32, 32);
+const wandTip = new THREE.Mesh(wandTipGeo, accentMat);
+wandTip.position.set(0, -0.9, 0.9);
+wandGroup.add(wandTip);
+
+// --- FLOATING 3D APP MODEL (Generated from magic) ---
+const appGroup = new THREE.Group();
+appGroup.position.set(2.2, 0.5, 0);
+appGroup.scale.set(0, 0, 0);
+scene.add(appGroup);
+
+// Phone Body
+const phoneBodyGeo = new THREE.BoxGeometry(2.2, 4.4, 0.2, 32, 32, 32);
+const phoneMat = new THREE.MeshPhysicalMaterial({
+  color: 0x0f172a,
+  metalness: 0.9,
+  roughness: 0.1,
+  clearcoat: 1.0
+});
+const phoneBody = new THREE.Mesh(phoneBodyGeo, phoneMat);
+phoneBody.castShadow = true;
+appGroup.add(phoneBody);
+
+// Phone Screen / UI elements inside
+const screenGeo = new THREE.PlaneGeometry(2.0, 4.1);
+const screenMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+const screen = new THREE.Mesh(screenGeo, screenMat);
+screen.position.set(0, 0, 0.11);
+appGroup.add(screen);
+
+// Floating UI Hologram elements inside app
+const uiElementsGroup = new THREE.Group();
+uiElementsGroup.position.set(0, 0, 0.15);
+appGroup.add(uiElementsGroup);
+
+// Header bar
+const headerGeo = new THREE.PlaneGeometry(1.6, 0.3);
+const headerMesh = new THREE.Mesh(headerGeo, accentMat);
+headerMesh.position.set(0, 1.6, 0);
+uiElementsGroup.add(headerMesh);
+
+// App Cards / Game Elements
+for(let i=0; i<3; i++) {
+  const cardGeo = new THREE.BoxGeometry(1.6, 0.7, 0.05);
+  const cardMat = new THREE.MeshPhysicalMaterial({
+    color: i === 0 ? 0x00f2fe : (i === 1 ? 0x7928ca : 0xff007a),
+    emissive: i === 0 ? 0x00f2fe : (i === 1 ? 0x7928ca : 0xff007a),
+    emissiveIntensity: 0.4,
+    transparent: true,
+    opacity: 0.85
+  });
+  const card = new THREE.Mesh(cardGeo, cardMat);
+  card.position.set(0, 0.7 - (i * 0.9), 0.05 * i);
+  uiElementsGroup.add(card);
+}
+
+// --- MAGIC PARTICLES / SPARKLES ---
+const particleCount = 150;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(particleCount * 3);
+const particleColors = new Float32Array(particleCount * 3);
+
+const color1 = new THREE.Color(0x00f2fe);
+const color2 = new THREE.Color(0x7928ca);
+const color3 = new THREE.Color(0xffffff);
+
+for(let i=0; i<particleCount; i++) {
+  particlePos[i*3] = (Math.random() - 0.5) * 6;
+  particlePos[i*3+1] = (Math.random() - 0.5) * 6;
+  particlePos[i*3+2] = (Math.random() - 0.5) * 6;
+
+  const mixedColor = Math.random() > 0.5 ? color1 : (Math.random() > 0.5 ? color2 : color3);
+  particleColors[i*3] = mixedColor.r;
+  particleColors[i*3+1] = mixedColor.g;
+  particleColors[i*3+2] = mixedColor.b;
+}
+
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+const particleMat = new THREE.PointsMaterial({
+  size: 0.08,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.8,
+  blending: THREE.AdditiveBlending
+});
+
+const particleSystem = new THREE.Points(particleGeo, particleMat);
+scene.add(particleSystem);
+
+
+// --- GSAP TIMELINE FOR ANIMATION ---
+const tl = gsap.timeline({ paused: true });
+
+// Initial state setups
+tl.set(appGroup.scale, { x: 0, y: 0, z: 0 })
+  .set(armRightGroup.rotation, { z: -0.5, x: 0, y: 0 })
+  .set('#featureBadge', { opacity: 0, y: -20 });
+
+// Robot enters & readies wand (0.0s - 1.5s)
+tl.to(robotGroup.position, { x: -1.5, duration: 1.5, ease: "power2.out" }, 0)
+  .to(armRightGroup.rotation, { z: 0.5, y: -0.5, duration: 1.2, ease: "back.out(1.7)" }, 0.3)
+  .to(head.rotation, { y: 0.3, duration: 1.0, ease: "power1.out" }, 0.2);
+
+// Magic wand swish & particle burst (1.5s - 2.5s)
+tl.to(armRightGroup.rotation, { z: -0.8, y: 0.8, duration: 0.8, ease: "power3.inOut" }, 1.5)
+  .to(wandTip.material, { emissiveIntensity: 2.5, duration: 0.4, yoyo: true, repeat: 1 }, 1.5)
+  .to('#featureBadge', { opacity: 1, y: 0, duration: 0.6, ease: "back.out(1.7)" }, 1.8);
+
+// 3D App model magically materializes and floats (2.2s - 5.5s)
+tl.to(appGroup.scale, { x: 1, y: 1, z: 1, duration: 1.2, ease: "elastic.out(1, 0.5)" }, 2.0)
+  .to(appGroup.rotation, { y: Math.PI * 2, duration: 3.0, ease: "none" }, 2.0)
+  .to(robotGroup.position, { x: -1.8, y: -1.4, duration: 2.0, ease: "sine.inOut" }, 2.5)
+  .to(armRightGroup.rotation, { z: 0.1, y: 0, duration: 1.5, ease: "power2.out" }, 2.2);
+
+
+// --- SEEK & RENDER FUNCTION ---
+window.__seek = function(t) {
+  // GSAP animation time control
+  tl.time(t);
+
+  // Procedural idle float / animations based on time t
+  const floatOffset = Math.sin(t * 3) * 0.1;
+  appGroup.position.y = 0.5 + floatOffset;
+  appGroup.rotation.z = Math.cos(t * 2) * 0.05;
+
+  robotGroup.position.y = -1.5 + Math.sin(t * 4) * 0.05;
+
+  // Particle swirling
+  const positions = particleGeo.attributes.position.array;
+  for(let i=0; i<particleCount; i++) {
+    positions[i*3+1] += Math.sin(t + i) * 0.003;
+  }
+  particleGeo.attributes.position.needsUpdate = true;
+
+  // Subtitle synchronization
+  window.__words.forEach((w, i) => {
+    const el = document.getElementById(`word-${i}`);
+    if (!el) return;
+    if (t >= w.s && t <= w.e + 0.1) {
+      el.classList.add('highlight');
+    } else {
+      el.classList.remove('highlight');
+    }
+  });
+
+  // Fade in / out handling
+  const fade = XV.fade(t, window.__duration);
+  document.getElementById('fadeOverlay').style.opacity = fade;
+
+  renderer.render(scene, camera);
+};
+
+// Initial trigger to avoid blank frame
+window.__seek(0);
+
+</script>
+</body>
+</html>

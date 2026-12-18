@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #050510;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+  #subtitle {
+    position: absolute;
+    bottom: 50px;
+    width: 1280px;
+    text-align: center;
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.8), 0 0 20px rgba(0,240,255,0.6);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #subtitle span {
+    display: inline-block;
+    transition: color 0.1s ease;
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="subtitle"></div>
+<div id="fade-overlay"></div>
+
+<script src="/xv.js"></script>
+<script>
+window.__narration = "Toh der kis baat ki? Aaj hi Extiro AI ke saath apna pehla app banaiye aur coding ki duniya mein dhoom machaiye!";
+window.__duration = 6.5;
+window.__words = [
+  {w: "Toh", s: 0.30, e: 0.55},
+  {w: "der", s: 0.55, e: 0.85},
+  {w: "kis", s: 0.85, e: 1.10},
+  {w: "baat", s: 1.10, e: 1.40},
+  {w: "ki?", s: 1.40, e: 1.80},
+  {w: "Aaj", s: 2.10, e: 2.40},
+  {w: "hi", s: 2.40, e: 2.65},
+  {w: "Extiro", s: 2.65, e: 3.10},
+  {w: "AI", s: 3.10, e: 3.45},
+  {w: "ke", s: 3.45, e: 3.65},
+  {w: "saath", s: 3.65, e: 4.00},
+  {w: "apna", s: 4.00, e: 4.30},
+  {w: "pehla", s: 4.35, e: 4.65},
+  {w: "app", s: 4.65, e: 5.00},
+  {w: "banaiye", s: 5.00, e: 5.50},
+  {w: "aur", s: 5.55, e: 5.75},
+  {w: "coding", s: 5.75, e: 6.10},
+  {w: "ki", s: 6.10, e: 6.25},
+  {w: "duniya", s: 6.25, e: 6.60},
+  {w: "mein", s: 6.60, e: 6.85},
+  {w: "dhoom", s: 6.85, e: 7.20},
+  {w: "machaiye!", s: 7.20, e: 7.80}
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const subContainer = document.getElementById('subtitle');
+const fadeOverlay = document.getElementById('fade-overlay');
+
+// Deterministic Firework Particles
+const rng = new XV.rng(42);
+const fireworks = [];
+for(let i=0; i<6; i++) {
+  const fw = {
+    x: 200 + rng.next() * 880,
+    y: 150 + rng.next() * 300,
+    burstTime: 2.2 + rng.next() * 4.0,
+    particles: []
+  };
+  for(let j=0; j<40; j++) {
+    const angle = rng.next() * Math.PI * 2;
+    const speed = 2 + rng.next() * 6;
+    fw.particles.push({
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      color: rng.next() > 0.5 ? '#00f0ff' : (rng.next() > 0.5 ? '#ff007f' : '#ffea00'),
+      size: 2 + rng.next() * 3
+    });
+  }
+  fireworks.push(fw);
+}
+
+function render(t) {
+  ctx.clearRect(0, 0, 1280, 720);
+
+  // Background Gradient
+  const bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+  bgGrad.addColorStop(0, '#101030');
+  bgGrad.addColorStop(1, '#020208');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Grid floor effect
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.08)';
+  ctx.lineWidth = 1.5;
+  for(let i=-10; i<=10; i++) {
+    ctx.beginPath();
+    ctx.moveTo(640 + i * 80, 720);
+    ctx.moveTo(640 + i * 200, 450);
+    ctx.lineTo(640 + i * 80, 450);
+    ctx.stroke();
+  }
+
+  // Fireworks
+  fireworks.forEach(fw => {
+    if(t >= fw.burstTime) {
+      const dt = t - fw.burstTime;
+      if(dt < 1.2) {
+        const alpha = XV.clamp(1 - dt / 1.2, 0, 1);
+        ctx.save();
+        fw.particles.forEach(p => {
+          const px = fw.x + p.vx * dt * 40;
+          const py = fw.y + p.vy * dt * 40 + 20 * dt * dt; // gravity
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(px, py, p.size * (1.2 - dt), 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+    }
+  });
+
+  // 3D Extiro AI Logo Centerpiece
+  const logoScale = 1 + 0.05 * Math.sin(t * 3);
+  ctx.save();
+  ctx.translate(640, 240);
+  ctx.scale(logoScale, logoScale);
+
+  // Logo Glow
+  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 250);
+  glow.addColorStop(0, 'rgba(0, 240, 255, 0.25)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 250, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Logo Hexagon / Shield Shape
+  ctx.beginPath();
+  for(let i=0; i<6; i++) {
+    const angle = (i * Math.PI / 3) - Math.PI/6;
+    const hx = Math.cos(angle) * 110;
+    const hy = Math.sin(angle) * 110;
+    if(i === 0) ctx.moveTo(hx, hy);
+    else ctx.lineTo(hx, hy);
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(10, 15, 35, 0.85)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#00f0ff';
+  ctx.stroke();
+
+  // Extiro AI Text in Logo
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 36px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 15;
+  ctx.fillText("EXTIRO AI", 0, 0);
+
+  ctx.restore();
+
+  // Robot Thumbs Up (Stylized Procedural Character)
+  const introProg = XV.prog(t, 0.2, 1.0);
+  const robotBounce = Math.sin(t * 5) * 6;
+  const armAngle = XV.lerp(-0.8, 0, XV.E.outBack(introProg));
+
+  ctx.save();
+  ctx.translate(640, 480 + robotBounce);
+
+  // Robot Body / Torso
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-60, -20, 120, 140, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  // Robot Chest Core Light
+  ctx.fillStyle = '#00f0ff';
+  ctx.shadowColor = '#00f0ff';
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.arc(0, 40, 18, 0, Math.PI*2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Robot Head
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.roundRect(-45, -110, 90, 70, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  // Robot Visor (Glowing Eyes)
+  ctx.fillStyle = '#ff007f';
+  ctx.shadowColor = '#ff007f';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.roundRect(-30, -90, 60, 22, 6);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Thumbs Up Arm (Right Arm)
+  ctx.save();
+  ctx.translate(55, 10);
+  ctx.rotate(armAngle);
+  // Upper Arm
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, -15, 60, 30);
+  // Hand & Thumb
+  ctx.translate(60, 0);
+  ctx.beginPath();
+  ctx.arc(0, 0, 20, 0, Math.PI*2);
+  ctx.fillStyle = '#334155';
+  ctx.fill();
+  ctx.stroke();
+  // Thumb pointing up
+  ctx.fillStyle = '#00f0ff';
+  ctx.beginPath();
+  ctx.roundRect(-8, -45, 16, 35, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+
+  // Vignette & Grain simulation
+  const vig = ctx.createRadialGradient(640, 360, 400, 640, 360, 750);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Subtitle / Narration logic
+  const activeWord = XV.current(t);
+  subContainer.innerHTML = window.__words.map(w => {
+    const isCurrent = activeWord && activeWord.w === w.w;
+    const color = isCurrent ? '#00f0ff' : '#ffffff';
+    return `<span style="color:${color}">${w.w}</span>`;
+  }).join(' ');
+
+  // Fade Overlay
+  fadeOverlay.style.opacity = XV.fade(t, window.__duration);
+}
+
+window.__seek = function(t) {
+  render(t);
+};
+</script>
+</body>
+</html>
