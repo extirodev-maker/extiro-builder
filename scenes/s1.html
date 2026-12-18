@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans:wght@400;700&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #050508;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+  #canvas-container {
+    width: 1280px;
+    height: 720px;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  .overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+  }
+  .caption {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 30px rgba(0,242,254,0.4);
+    max-width: 1000px;
+    line-height: 1.4;
+  }
+  .word {
+    display: inline-block;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+  }
+  .word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #00f2fe;
+    text-shadow: 0 0 20px #00f2fe, 0 0 40px #4facfe;
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<script src="/xv.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div class="overlay">
+  <div class="caption" id="caption-box"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+window.__duration = 6.0;
+window.__narration = "Chahe 3D game ho ya powerful mobile app, Extiro sab kuch bas kuch hi seconds me bana deta hai!";
+window.__words = XV.words(window.__narration, 0.3);
+
+// DOM setup for captions
+const captionBox = document.getElementById('caption-box');
+captionBox.innerHTML = window.__words.map(w => `<span class="word" id="w-${w.i}">${w.w}</span>`).join(' ');
+const wordElements = window.__words.map(w => document.getElementById(`w-${w.i}`));
+
+// ThreeJS setup
+const container = document.getElementById('canvas-container');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030307);
+scene.fog = new THREE.FogExp2(0x030307, 0.015);
+
+const camera = new THREE.PerspectiveCamera(45, 1280 / 720, 0.1, 1000);
+camera.position.set(0, 5, 18);
+camera.lookAt(0, 0, 0);
+
+// Environment & Lights
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(10, 20, 15);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.bias = -0.0001;
+scene.add(dirLight);
+
+const blueLight = new THREE.PointLight(0x00f2fe, 5, 25);
+blueLight.position.set(-10, 5, 5);
+scene.add(blueLight);
+
+const pinkLight = new THREE.PointLight(0xff007f, 4, 25);
+pinkLight.position.set(10, 5, 5);
+scene.add(pinkLight);
+
+// Post-processing
+const renderScene = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.45, 0.4, 0.85);
+const outputPass = new OutputPass();
+
+const composer = new EffectComposer(renderer);
+composer.addPass(renderScene);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+
+// --- SCENE OBJECTS ---
+
+// 1. Robotic Hand / Emitter Platform (Left side)
+const handGroup = new THREE.Group();
+handGroup.position.set(-5, -1, 0);
+scene.add(handGroup);
+
+// Base pedestal
+const pedestalGeo = new THREE.CylinderGeometry(2, 2.5, 0.5, 32);
+const metalMat = new THREE.MeshStandardMaterial({ color: 0x151824, metalness: 0.9, roughness: 0.2 });
+const pedestal = new THREE.Mesh(pedestalGeo, metalMat);
+pedestal.receiveShadow = true;
+handGroup.add(pedestal);
+
+// Robotic arm segments
+const armMat = new THREE.MeshStandardMaterial({ color: 0x00f2fe, metalness: 0.8, roughness: 0.3, emissive: 0x005566, emissiveIntensity: 0.5 });
+const jointMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.9, roughness: 0.1 });
+
+const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 1.5, 16), armMat);
+armBase.position.y = 1;
+armBase.castShadow = true;
+handGroup.add(armBase);
+
+const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3, 0.8), armMat);
+forearm.position.set(0, 2.5, 0);
+forearm.castShadow = true;
+handGroup.add(forearm);
+
+const emitterHead = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32), jointMat);
+emitterHead.position.set(0, 4.2, 0);
+emitterHead.castShadow = true;
+handGroup.add(emitterHead);
+
+// Ring emitter
+const ringGeo = new THREE.TorusGeometry(1.2, 0.15, 16, 32);
+const ringMat = new THREE.MeshStandardMaterial({ color: 0xff007f, emissive: 0xff007f, emissiveIntensity: 2.0 });
+const ring = new THREE.Mesh(ringGeo, ringMat);
+ring.position.set(0, 4.2, 0);
+ring.rotation.x = Math.PI / 2;
+handGroup.add(ring);
+
+
+// 2. Emerging Code Blocks & Hologram Game Screen (Right side)
+const gameScreenGroup = new THREE.Group();
+gameScreenGroup.position.set(3, 0.5, 0);
+scene.add(gameScreenGroup);
+
+// Holographic Frame
+const frameGeo = new THREE.BoxGeometry(7.2, 4.2, 0.2);
+const frameMat = new THREE.MeshPhysicalMaterial({
+  color: 0x00f2fe,
+  transparent: true,
+  opacity: 0.3,
+  roughness: 0.1,
+  metalness: 0.1,
+  transmission: 0.6,
+  thickness: 0.5,
+  emissive: 0x00f2fe,
+  emissiveIntensity: 0.2
+});
+const screenFrame = new THREE.Mesh(frameGeo, frameMat);
+screenFrame.castShadow = true;
+gameScreenGroup.add(screenFrame);
+
+// Screen inner display (3D Game Scene inside)
+const displayGeo = new THREE.PlaneGeometry(6.8, 3.8);
+const displayMat = new THREE.MeshBasicMaterial({ color: 0x0a0a16 });
+const displayPlane = new THREE.Mesh(displayGeo, displayMat);
+displayPlane.position.z = 0.11;
+gameScreenGroup.add(displayPlane);
+
+// 3D Game content inside screen (Mini landscape/game)
+const gameContent = new THREE.Group();
+gameContent.position.set(0, -1, 0.15);
+gameScreenGroup.add(gameContent);
+
+// Terrain grid
+const gridHelper = new THREE.GridHelper(8, 10, 0x00f2fe, 0xff007f);
+gridHelper.position.y = -0.5;
+gameContent.add(gridHelper);
+
+// Game elements (floating crystals & player avatar inside screen)
+const gameObjects = [];
+const gameMatColors = [0x00f2fe, 0xff007f, 0x7f00ff, 0x00ff88, 0xffaa00];
+for (let i = 0; i < 15; i++) {
+  const rng = XV.rng(i + 42);
+  let geo;
+  const type = Math.floor(rng * 3);
+  if (type === 0) geo = new THREE.BoxGeometry(0.3, 0.6, 0.3);
+  else if (type === 1) geo = new THREE.OctahedronGeometry(0.35);
+  else geo = new THREE.TetrahedronGeometry(0.4);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: gameMatColors[Math.floor(rng * gameMatColors.length)],
+    emissive: gameMatColors[Math.floor(rng * gameMatColors.length)],
+    emissiveIntensity: 0.8,
+    roughness: 0.2
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(
+    (rng - 0.5) * 5,
+    rng * 1.5,
+    (rng - 0.5) * 3
+  );
+  gameContent.add(mesh);
+  gameObjects.push(mesh);
+}
+
+
+// 3. Floating Code Blocks flying from Hand to Screen
+const codeBlocks = [];
+const blockColors = [0x00f2fe, 0xff007f, 0x7f00ff, 0x00ff88, 0xffaa00, 0xffff00];
+
+for (let i = 0; i < 30; i++) {
+  const rng = XV.rng(i * 13 + 5);
+  const geo = new THREE.BoxGeometry(0.4 + rng * 0.4, 0.25, 0.25);
+  const mat = new THREE.MeshStandardMaterial({
+    color: blockColors[Math.floor(rng * blockColors.length)],
+    emissive: blockColors[Math.floor(rng * blockColors.length)],
+    emissiveIntensity: 1.0,
+    roughness: 0.3,
+    metalness: 0.8
+  });
+  const block = new THREE.Mesh(geo, mat);
+  block.visible = false;
+  scene.add(block);
+  codeBlocks.push({
+    mesh: block,
+    startPos: new THREE.Vector3(-4, 3.5 + (rng - 0.5) * 1.5, (rng - 0.5) * 2),
+    endPos: new THREE.Vector3(1 + (XV.rng(i+9) - 0.5) * 5, (XV.rng(i+17) - 0.5) * 3, (XV.rng(i+23) - 0.5) * 2),
+    delay: i * 0.08,
+    duration: 1.2,
+    rotSpeed: new THREE.Vector3(rng * 5, rng * 5, rng * 5)
+  });
+}
+
+// Particle dust
+const particleCount = 200;
+const particleGeo = new THREE.BufferGeometry();
+const particlePos = new Float32Array(particleCount * 3);
+for(let i=0; i<particleCount*3; i+=3) {
+  particlePos[i] = (Math.random() - 0.5) * 20;
+  particlePos[i+1] = (Math.random() - 0.5) * 15;
+  particlePos[i+2] = (Math.random() - 0.5) * 15;
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
+const particleMat = new THREE.PointsMaterial({color: 0x00f2fe, size: 0.05, transparent: true, opacity: 0.5});
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// Animation / Seek function
+window.__seek = function(t) {
+  // 1. Camera Animation (Dolly & Subtle Orbit)
+  camera.position.x = Math.sin(t * 0.15) * 1.5;
+  camera.position.y = 5 + Math.cos(t * 0.2) * 0.5;
+  camera.position.z = 18 - t * 0.3;
+  camera.lookAt(0, 0, 0);
+
+  // 2. Robotic arm pulsing / moving
+  forearm.rotation.z = Math.sin(t * 3) * 0.1;
+  ring.rotation.z = t * 4;
+  ring.material.emissiveIntensity = 1.0 + Math.sin(t * 10) * 1.0;
+
+  // 3. Game Screen appearance & assembly (Builds up rapidly between t=1.0 and t=3.5)
+  const buildProg = XV.prog(t, 1.0, 3.5);
+  const easedBuild = XV.E(buildProg, 'outBack');
+  
+  gameScreenGroup.scale.setScalar(Math.max(0.001, easedBuild));
+  gameScreenGroup.rotation.y = (1 - easedBuild) * 0.5;
+
+  // 4. Code blocks flow from hand to screen
+  const emissionStart = 1.2;
+  codeBlocks.forEach(cb => {
+    const localT = t - (emissionStart + cb.delay);
+    if (localT > 0 && localT < cb.duration) {
+      cb.mesh.visible = true;
+      const p = XV.clamp(localT / cb.duration, 0, 1);
+      const easedP = XV.E(p, 'inOutQuad');
+      
+      // Parabolic arc path
+      cb.mesh.position.lerpVectors(cb.startPos, cb.endPos, easedP);
+      cb.mesh.position.y += Math.sin(p * Math.PI) * 2; // arc upward
+      
+      cb.mesh.rotation.x += cb.rotSpeed.x * 0.01;
+      cb.mesh.rotation.y += cb.rotSpeed.y * 0.01;
+      cb.mesh.scale.setScalar(Math.sin(p * Math.PI) * 0.8 + 0.3);
+    } else if (localT >= cb.duration) {
+      cb.mesh.visible = easedBuild > 0.99; // stay locked into screen after arrival
+      cb.mesh.position.copy(cb.endPos);
+      cb.mesh.scale.setScalar(0.8);
+    } else {
+      cb.mesh.visible = false;
+    }
+  });
+
+  // 5. Game objects inside floating and spinning
+  gameObjects.forEach((obj, idx) => {
+    obj.rotation.x = t * (0.5 + idx * 0.1);
+    obj.rotation.y = t * (0.3 + idx * 0.15);
+    obj.position.y += Math.sin(t * 3 + idx) * 0.002;
+  });
+
+  // 6. Subtitles sync with narration words
+  wordElements.forEach((el, i) => {
+    const wordObj = window.__words[i];
+    if (t >= wordObj.s && t <= wordObj.e + 0.3) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  });
+
+  // 7. Fade in/out overlay
+  const fadeAlpha = XV.fade(t, window.__duration);
+  document.getElementById('fade-overlay').style.opacity = fadeAlpha;
+
+  // Render scene
+  composer.render();
+};
+
+// Initial render call
+window.__seek(0);
+</script>
+</body>
+</html>

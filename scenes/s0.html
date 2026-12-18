@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #020208;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+    user-select: none;
+  }
+  #canvas-container {
+    width: 1280px;
+    height: 720px;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  #ui-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+    z-index: 10;
+  }
+  .subtitle {
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,240,255,0.6), 0 0 10px rgba(0,0,0,0.8);
+    max-width: 1000px;
+    line-height: 1.4;
+  }
+  .word {
+    display: inline-block;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+  }
+  .word.active {
+    opacity: 1;
+    transform: translateY(0px);
+    color: #00ffff;
+    text-shadow: 0 0 25px rgba(0,255,255,0.9);
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<script src="/xv.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-container"></div>
+<div id="ui-overlay">
+  <div class="subtitle" id="subtitle"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+window.__narration = "Milie Extiro AI se, jo aapke saare app sapno ko sach karne aaya hai ekdum magic ki tarah!";
+window.__duration = 5.5;
+window.__words = XV.words(window.__narration, 0.3);
+
+// Subtitle setup
+const subContainer = document.getElementById('subtitle');
+subContainer.innerHTML = window.__words.map(w => `<span class="word" id="word-${w.i}">${w.w}</span>`).join(' ');
+const wordElements = window.__words.map(w => document.getElementById(`word-${w.i}`));
+
+// Setup Three.js Scene
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x020208, 0.015);
+
+const camera = new THREE.PerspectiveCamera(45, 1280 / 720, 0.1, 1000);
+camera.position.set(0, 1, 12);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+
+// Post-processing
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.5, 0.4, 0.85);
+const outputPass = new OutputPass();
+
+const composer = new EffectComposer(renderer);
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+dirLight.position.set(5, 10, 7);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.bias = -0.0001;
+scene.add(dirLight);
+
+const blueLight = new THREE.PointLight(0x00ffff, 5, 20);
+blueLight.position.set(-5, 2, 3);
+scene.add(blueLight);
+
+const pinkLight = new THREE.PointLight(0xff00aa, 4, 20);
+pinkLight.position.set(5, -2, 3);
+scene.add(pinkLight);
+
+// --- PROCEDURAL 3D AI BOT ---
+const botGroup = new THREE.Group();
+scene.add(botGroup);
+
+// Materials
+const matBody = new THREE.MeshPhysicalMaterial({
+  color: 0xefefef,
+  metalness: 0.1,
+  roughness: 0.15,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.1,
+});
+
+const matDark = new THREE.MeshStandardMaterial({
+  color: 0x111118,
+  metalness: 0.8,
+  roughness: 0.2
+});
+
+const matGlow = new THREE.MeshBasicMaterial({
+  color: 0x00ffff
+});
+
+const matPinkGlow = new THREE.MeshBasicMaterial({
+  color: 0xff00aa
+});
+
+// Head
+const headGroup = new THREE.Group();
+headGroup.position.y = 1.6;
+botGroup.add(headGroup);
+
+const headGeo = new THREE.SphereGeometry(1.2, 64, 64);
+headGeo.scale(1, 0.85, 0.9);
+const head = new THREE.Mesh(headGeo, matBody);
+head.castShadow = true;
+headGroup.add(head);
+
+// Visor (Face screen)
+const visorGeo = new THREE.SphereGeometry(1.05, 32, 32, 0, Math.PI * 2, 0, Math.PI * 0.5);
+visorGeo.scale(0.95, 0.7, 0.8);
+const visor = new THREE.Mesh(visorGeo, matDark);
+visor.rotation.x = Math.PI * 0.5;
+visor.position.z = 0.1;
+headGroup.add(visor);
+
+// Eyes (Glowing cyan arcs/rings)
+const eyeGeo = new THREE.RingGeometry(0.15, 0.22, 32);
+const leftEye = new THREE.Mesh(eyeGeo, matGlow);
+leftEye.position.set(-0.35, 0.1, 0.85);
+headGroup.add(leftEye);
+
+const rightEye = new THREE.Mesh(eyeGeo, matGlow);
+rightEye.position.set(0.35, 0.1, 0.85);
+headGroup.add(rightEye);
+
+// Floating Ring around Head
+const headRingGeo = new THREE.TorusGeometry(1.6, 0.03, 16, 100);
+const headRing = new THREE.Mesh(headRingGeo, matPinkGlow);
+headRing.rotation.x = Math.PI / 2;
+headGroup.add(headRing);
+
+// Torso
+const torsoGeo = new THREE.CylinderGeometry(0.8, 0.5, 1.8, 32);
+const torso = new THREE.Mesh(torsoGeo, matBody);
+torso.position.y = -0.1;
+torso.castShadow = true;
+botGroup.add(torso);
+
+// Torso Core Reactor
+const reactorGeo = new THREE.CircleGeometry(0.35, 32);
+const reactor = new THREE.Mesh(reactorGeo, matGlow);
+reactor.position.set(0, -0.1, 0.72);
+botGroup.add(reactor);
+
+// Shoulders & Arms
+const leftArmGroup = new THREE.Group();
+leftArmGroup.position.set(-1.3, 0.5, 0);
+botGroup.add(leftArmGroup);
+
+const shoulderGeo = new THREE.SphereGeometry(0.35, 32, 32);
+const leftShoulder = new THREE.Mesh(shoulderGeo, matBody);
+leftArmGroup.add(leftShoulder);
+
+const armGeo = new THREE.CylinderGeometry(0.2, 0.15, 1.2, 32);
+const leftArm = new THREE.Mesh(armGeo, matBody);
+leftArm.position.y = -0.7;
+leftArmGroup.add(leftArm);
+
+// Right Arm (Waving animation group)
+const rightArmGroup = new THREE.Group();
+rightArmGroup.position.set(1.3, 0.5, 0);
+botGroup.add(rightArmGroup);
+
+const rightShoulder = new THREE.Mesh(shoulderGeo, matBody);
+rightArmGroup.add(rightShoulder);
+
+const rightLowerArmGroup = new THREE.Group();
+rightLowerArmGroup.position.y = -0.6;
+rightArmGroup.add(rightLowerArmGroup);
+
+const rightArm = new THREE.Mesh(armGeo, matBody);
+rightArm.position.y = -0.6;
+rightLowerArmGroup.add(rightArm);
+
+// Magic glowing hand/sphere
+const handGeo = new THREE.SphereGeometry(0.25, 32, 32);
+const rightHand = new THREE.Mesh(handGeo, matGlow);
+rightHand.position.y = -1.3;
+rightLowerArmGroup.add(rightHand);
+
+// --- FLOATING HOLOGRAM APPS / PARTICLES ---
+const particleCount = 60;
+const particleGeo = new THREE.IcosahedronGeometry(0.1, 1);
+const particleMat = new THREE.MeshStandardMaterial({
+  color: 0x00ffff,
+  emissive: 0x00ffff,
+  emissiveIntensity: 0.8,
+  roughness: 0.1
+});
+const particleInstanced = new THREE.InstancedMesh(particleGeo, particleMat, particleCount);
+const dummy = new THREE.Object3D();
+const particleData = [];
+
+for(let i=0; i<particleCount; i++) {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 3 + Math.random() * 4;
+  const y = (Math.random() - 0.5) * 6;
+  particleData.push({ angle, radius, y, speed: 0.5 + Math.random() * 1.5, offset: Math.random() * 10 });
+}
+scene.add(particleInstanced);
+
+// Floating Floating UI Cards (Proxied as glowing rounded thin boxes)
+const cardGroup = new THREE.Group();
+scene.add(cardGroup);
+const cardGeo = new THREE.BoxGeometry(1.2, 0.8, 0.05);
+const cards = [];
+for(let i=0; i<3; i++) {
+  const cardMat = new THREE.MeshPhysicalMaterial({
+    color: i === 0 ? 0x00f0ff : (i === 1 ? 0xff00aa : 0x7000ff),
+    transparent: true,
+    opacity: 0.7,
+    roughness: 0.1,
+    transmission: 0.6,
+    thickness: 0.5
+  });
+  const card = new THREE.Mesh(cardGeo, cardMat);
+  cardGroup.add(card);
+  cards.push(card);
+}
+
+// Background Grid Floor
+const gridHelper = new THREE.GridHelper(30, 30, 0x00ffff, 0x111133);
+gridHelper.position.y = -3.5;
+scene.add(gridHelper);
+
+// Seek function for deterministic render
+window.__seek = function(t) {
+  const progress = XV.clamp(t / window.__duration, 0, 1);
+  
+  // Animation Easing & Transforms
+  // Bot floating hover
+  const hover = Math.sin(t * 2.5) * 0.2;
+  botGroup.position.y = hover - 0.5;
+  botGroup.rotation.y = Math.sin(t * 0.8) * 0.2;
+  
+  // Head look around
+  headGroup.rotation.y = Math.sin(t * 1.5) * 0.15;
+  headGroup.rotation.x = Math.cos(t * 1.2) * 0.1;
+  
+  // Head ring spin
+  headRing.rotation.z = t * 1.5;
+
+  // Waving hand animation (active between t=1.0 and t=4.5)
+  if (t > 0.8 && t < 5.0) {
+    const waveTime = (t - 0.8) * 8;
+    rightArmGroup.rotation.z = -Math.PI * 0.3 + Math.sin(waveTime) * 0.2;
+    rightArmGroup.rotation.x = 0.5;
+    rightLowerArmGroup.rotation.z = Math.sin(waveTime * 1.5) * 0.4 - 0.5;
+  } else {
+    rightArmGroup.rotation.set(0, 0, 0);
+    rightLowerArmGroup.rotation.set(0, 0, 0);
+  }
+
+  // Camera dolly & gentle pan
+  camera.position.x = Math.sin(t * 0.3) * 0.8;
+  camera.position.y = 1 + Math.cos(t * 0.4) * 0.3;
+  camera.position.z = 12 - t * 0.3;
+  camera.lookAt(0, 0.5, 0);
+
+  // Particles swirling around
+  for(let i=0; i<particleCount; i++) {
+    const p = particleData[i];
+    const a = p.angle + t * p.speed * 0.3;
+    const x = Math.cos(a) * p.radius;
+    const z = Math.sin(a) * p.radius;
+    const y = p.y + Math.sin(t + p.offset) * 0.5;
+    dummy.position.set(x, y, z);
+    const s = Math.sin(t * 2 + p.offset) * 0.3 + 0.7;
+    dummy.scale.set(s, s, s);
+    dummy.updateMatrix();
+    particleInstanced.setMatrixAt(i, dummy.matrix);
+  }
+  particleInstanced.instanceMatrix.needsUpdate = true;
+
+  // Orbiting app cards (magic effect)
+  cards.forEach((card, i) => {
+    const angle = (t * 0.8) + (i * ((Math.PI * 2) / 3));
+    const radius = 3.5 + Math.sin(t + i) * 0.5;
+    card.position.x = Math.cos(angle) * radius;
+    card.position.z = Math.sin(angle) * radius - 1;
+    card.position.y = Math.sin(t * 1.5 + i) * 0.8;
+    card.rotation.y = -angle + Math.PI / 2;
+    card.rotation.z = Math.sin(t + i) * 0.2;
+    
+    // Scale up appearance smoothly at start
+    const scale = XV.clamp(t * 0.8, 0, 1) * (1 + Math.sin(t * 3 + i) * 0.05);
+    card.scale.set(scale, scale, scale);
+  });
+
+  // Subtitles active words
+  const activeWords = XV.current(t, window.__words);
+  wordElements.forEach((el, idx) => {
+    if (activeWords.some(w => w.i === idx)) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  });
+
+  // Fade in / out overlay
+  const fade = XV.fade(t, window.__duration);
+  document.getElementById('fade-overlay').style.opacity = fade;
+
+  // Render scene
+  composer.render();
+};
+
+// Initial trigger
+window.__seek(0);
+</script>
+</body>
+</html>
