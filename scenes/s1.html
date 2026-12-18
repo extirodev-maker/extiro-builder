@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700;900&family=Noto+Sans+Devanagari:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0b0f19;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+  #canvas {
+    width: 1280px;
+    height: 720px;
+    display: block;
+  }
+  #ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    box-sizing: border-box;
+    padding: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .narration-box {
+    text-align: center;
+    width: 100%;
+    margin-bottom: 20px;
+  }
+  .word {
+    display: inline-block;
+    font-weight: 700;
+    font-size: 36px;
+    color: #ffffff;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.8);
+    margin: 0 4px;
+  }
+  .word.active {
+    opacity: 1;
+    color: #38bdf8;
+    transform: translateY(0) scale(1.05);
+    text-shadow: 0 0 20px rgba(56, 189, 248, 0.6), 0 4px 12px rgba(0,0,0,0.8);
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000000;
+    pointer-events: none;
+    opacity: 1;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720"></canvas>
+<div id="ui-layer">
+  <div class="narration-box" id="narration"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script>
+  window.__narration = "Socho mat, bas bol do ki kya banana hai! Game ho, tool ho ya poora business app, Extiro AI khud code likhega aur APK bhi banayega!";
+  window.__duration = 7.0;
+  window.__words = [
+    {w: "Socho", s: 0.3, e: 0.7},
+    {w: "mat,", s: 0.7, e: 1.0},
+    {w: "bas", s: 1.1, e: 1.3},
+    {w: "bol", s: 1.3, e: 1.5},
+    {w: "do", s: 1.5, e: 1.7},
+    {w: "ki", s: 1.7, e: 1.9},
+    {w: "kya", s: 1.9, e: 2.1},
+    {w: "banana", s: 2.1, e: 2.4},
+    {w: "hai!", s: 2.4, e: 2.8},
+    {w: "Game", s: 3.1, e: 3.4},
+    {w: "ho,", s: 3.4, e: 3.6},
+    {w: "tool", s: 3.6, e: 3.9},
+    {w: "ho", s: 3.9, e: 4.1},
+    {w: "ya", s: 4.1, e: 4.2},
+    {w: "poora", s: 4.2, e: 4.5},
+    {w: "business", s: 4.5, e: 4.9},
+    {w: "app,", s: 4.9, e: 5.2},
+    {w: "Extiro", s: 5.3, e: 5.6},
+    {w: "AI", s: 5.6, e: 5.8},
+    {w: "khud", s: 5.8, e: 6.0},
+    {w: "code", s: 6.0, e: 6.3},
+    {w: "likhega", s: 6.3, e: 6.6},
+    {w: "aur", s: 6.6, e: 6.8},
+    {w: "APK", s: 6.8, e: 7.1},
+    {w: "bhi", s: 7.1, e: 7.3},
+    {w: "banayega!", s: 7.3, e: 7.8}
+  ];
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const narrationEl = document.getElementById('narration');
+  const fadeOverlay = document.getElementById('fade-overlay');
+
+  // Populate words
+  narrationEl.innerHTML = window.__words.map(item => `<span class="word" data-s="${item.s}" data-e="${item.e}">${item.w}</span>`).join(' ');
+  const wordSpans = narrationEl.querySelectorAll('.word');
+
+  function render(t) {
+    // Clear canvas
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Background Gradient & Grid
+    const bgGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.04)';
+    ctx.lineWidth = 1;
+    const gridSize = 40;
+    for (let x = 0; x < 1280; x += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 720);
+      ctx.stroke();
+    }
+    for (let y = 0; y < 720; y += gridSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(1280, y);
+      ctx.stroke();
+    }
+
+    // --- PHASE 1: Blank Screen & Robot / Prompt (t: 0 -> 2.8) ---
+    // Floating blank screen in the center
+    const screenX = 340;
+    const screenY = 100;
+    const screenW = 600;
+    const screenH = 440;
+
+    // Screen Shadow & Glow
+    ctx.save();
+    ctx.shadowColor = 'rgba(56, 189, 248, 0.2)';
+    ctx.shadowBlur = 30;
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(screenX, screenY, screenW, screenH, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner Screen Content Area
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(screenX + 10, screenY + 10, screenW - 20, screenH - 20, 12);
+    ctx.clip();
+
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(screenX + 10, screenY + 10, screenW - 20, screenH - 20);
+
+    // If t < 2.5, show typing prompt or blank with cursor
+    if (t < 2.8) {
+      // Prompt bar at bottom of screen
+      const pBarX = screenX + 30;
+      const pBarY = screenY + screenH - 60;
+      const pBarW = screenW - 60;
+      const pBarH = 40;
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(pBarX, pBarY, pBarW, pBarH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Typing text effect
+      const promptText = "Socho mat, ek 3D game aur app banao...";
+      const typeProg = XV.clamp(XV.prog(t, 0.5, 2.2), 0, 1);
+      const charCount = Math.floor(typeProg * promptText.length);
+      const currentText = promptText.substring(0, charCount);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '16px "Noto Sans", sans-serif';
+      ctx.fillText(currentText, pBarX + 15, pBarY + 25);
+
+      // Blinking cursor
+      if (Math.floor(t * 4) % 2 === 0 && typeProg < 1) {
+        const textWidth = ctx.measureText(currentText).width;
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(pBarX + 15 + textWidth + 4, pBarY + 12, 8, 18);
+      }
+
+      // Floating AI Robot Avatar / Orb
+      const orbX = screenX + screenW / 2;
+      const orbY = screenY + 160 + Math.sin(t * 4) * 8;
+      const orbRad = 50;
+
+      const orbGrad = ctx.createRadialGradient(orbX, orbY, 5, orbX, orbY, orbRad);
+      orbGrad.addColorStop(0, 'rgba(56, 189, 248, 0.8)');
+      orbGrad.addColorStop(0.5, 'rgba(147, 51, 234, 0.4)');
+      orbGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+      ctx.fillStyle = orbGrad;
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, orbRad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core eye/pulse
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 14 + Math.sin(t * 8) * 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ring around orb
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 28 + Math.cos(t * 5) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // --- PHASE 2: Magical Draw (3D Game & Mobile App) (t: 2.8 -> 7.0) ---
+    if (t >= 2.8) {
+      const magicProgress = XV.clamp(XV.prog(t, 2.8, 4.5), 0, 1);
+      const easeMagic = XV.E.outBack(magicProgress);
+
+      // Magical particles burst at t=2.8
+      if (t >= 2.8 && t < 3.5) {
+        const burstProg = (t - 2.8) / 0.7;
+        ctx.save();
+        for (let i = 0; i < 20; i++) {
+          const angle = (i / 20) * Math.PI * 2;
+          const dist = burstProg * 180 + (i % 3) * 20;
+          const px = screenX + screenW / 2 + Math.cos(angle) * dist;
+          const py = screenY + screenH / 2 + Math.sin(angle) * dist;
+          const alpha = 1 - burstProg;
+          
+          ctx.fillStyle = i % 2 === 0 ? `rgba(56, 189, 248, ${alpha})` : `rgba(236, 72, 153, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 4 * (1 - burstProg), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Split Screen Content: Left = 3D Game Preview, Right = Stylish Mobile App UI
+      const splitWidth = (screenW - 30) / 2;
+      const leftBoxX = screenX + 15;
+      const rightBoxX = leftBoxX + splitWidth + 10;
+      const contentY = screenY + 20;
+      const contentH = screenH - 40;
+
+      // --- 3D GAME PREVIEW (Left) ---
+      ctx.save();
+      ctx.globalAlpha = easeMagic;
+      ctx.translate(leftBoxX, contentY);
+      ctx.scale(easeMagic, easeMagic);
+
+      // Game Card Background
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, splitWidth, contentH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Simulated 3D Game Scene (Isometric / Low-poly style terrain & cubes)
+      ctx.save();
+      ctx.translate(splitWidth / 2, contentH / 2 - 20);
+      
+      // Rotating 3D grid floor
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+      ctx.lineWidth = 1;
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 30, -50);
+        ctx.lineTo(i * 30, 80);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-90, i * 20 - 10);
+        ctx.lineTo(90, i * 20 - 10);
+        ctx.stroke();
+      }
+
+      // Floating 3D Game Elements (Cubes/Obstacles)
+      const gameAnimT = t * 2;
+      const cubeYOffset = Math.sin(gameAnimT) * 10;
+
+      // Cube 1
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-40, -30 + cubeYOffset, 36, 36, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cube 2 (Player character)
+      ctx.fillStyle = '#ec4899';
+      ctx.strokeStyle = '#fbcfe8';
+      ctx.beginPath();
+      ctx.roundRect(10, -50 - cubeYOffset, 40, 40, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Game Title HUD
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText("🎮 3D SPACE RUNNER", 0, contentH / 2 - 35);
+
+      // Score HUD
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '12px "Noto Sans", sans-serif';
+      ctx.fillText("SCORE: 9,990", 0, -contentH / 2 + 30);
+
+      ctx.restore();
+      ctx.restore();
+
+
+      // --- STYLISH MOBILE APP UI (Right) ---
+      const appMagic = XV.clamp(XV.prog(t, 3.0, 4.8), 0, 1);
+      const easeApp = XV.E.outBack(appMagic);
+
+      ctx.save();
+      ctx.globalAlpha = easeApp;
+      ctx.translate(rightBoxX, contentY);
+      ctx.scale(easeApp, easeApp);
+
+      // App Card Background
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, splitWidth, contentH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mobile phone frame inside right box
+      const phoneW = 120;
+      const phoneH = 220;
+      const phoneX = (splitWidth - phoneW) / 2;
+      const phoneY = (contentH - phoneH) / 2;
+
+      ctx.fillStyle = '#020617';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(phoneX, phoneY, phoneW, phoneH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Phone screen content (Dashboard App)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(phoneX + 8, phoneY + 16, phoneW - 16, phoneH - 32);
+
+      // App Header
+      ctx.fillStyle = '#ec4899';
+      ctx.font = 'bold 11px "Noto Sans", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText("Extiro FinApp", phoneX + 16, phoneY + 36);
+
+      // Mini Chart in App
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(phoneX + 16, phoneY + 100);
+      ctx.lineTo(phoneX + 36, phoneY + 80);
+      ctx.lineTo(phoneX + 56, phoneY + 95);
+      ctx.lineTo(phoneX + 76, phoneY + 65);
+      ctx.lineTo(phoneX + 104, phoneY + 50);
+      ctx.stroke();
+
+      // App UI buttons / items
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.2)';
+      ctx.beginPath();
+      ctx.roundRect(phoneX + 16, phoneY + 120, phoneW - 32, 24, 6);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.beginPath();
+      ctx.roundRect(phoneX + 16, phoneY + 150, phoneW - 32, 24, 6);
+      ctx.fill();
+
+      // App Title HUD
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText("📱 BUSINESS APP + APK", splitWidth / 2, contentH / 2 - 35);
+
+      ctx.restore();
+    }
+
+    // --- PHASE 3: APK Badge Pop & Code Flow (t: 5.0 -> 7.0) ---
+    if (t >= 5.0) {
+      const apkProg = XV.clamp(XV.prog(t, 5.0, 6.0), 0, 1);
+      const easeApk = XV.E.outBack(apkProg);
+
+      ctx.save();
+      ctx.translate(640, 580);
+      ctx.scale(easeApk, easeApk);
+
+      // Glowing APK Badge Pill
+      const badgeW = 260;
+      const badgeH = 50;
+      const badgeX = -badgeW / 2;
+      const badgeY = -badgeH / 2;
+
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.6)';
+      ctx.shadowBlur = 25;
+      
+      const badgeGrad = ctx.createLinearGradient(badgeX, 0, badgeX + badgeW, 0);
+      badgeGrad.addColorStop(0, '#0284c7');
+      badgeGrad.addColorStop(0.5, '#7c3aed');
+      badgeGrad.addColorStop(1, '#db2777');
+
+      ctx.fillStyle = badgeGrad;
+      ctx.beginPath();
+      ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 25);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText("⚡ APK READY & INSTALLED", 0, 0);
+
+      ctx.restore();
+    }
+
+    // --- Narration Words Highlight & Fade Overlay ---
+    wordSpans.forEach(span => {
+      const s = parseFloat(span.getAttribute('data-s'));
+      const e = parseFloat(span.getAttribute('data-e'));
+      if (t >= s && t <= e + 0.1) {
+        span.classList.add('active');
+      } else {
+        span.classList.remove('active');
+      }
+    });
+
+    const fade = XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = fade;
+  }
+
+  window.__seek = function(t) {
+    render(t);
+  };
+
+  // Initial render at 0
+  render(0);
+</script>
+</body>
+</html>

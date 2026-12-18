@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700;900&family=Noto+Sans+Devanagari:wght@400;700;900&display=swap');
+  
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #070814;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+  }
+
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+
+  #ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .caption-container {
+    position: absolute;
+    bottom: 50px;
+    width: 100%;
+    text-align: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .word {
+    font-size: 44px;
+    font-weight: 900;
+    color: #ffffff;
+    opacity: 0;
+    transform: translateY(20px) scale(0.9);
+    display: inline-block;
+    text-shadow: 0 0 20px rgba(0, 242, 254, 0.6), 0 4px 10px rgba(0,0,0,0.8);
+  }
+
+  .word.highlight {
+    color: #00f2fe;
+    text-shadow: 0 0 30px rgba(0, 242, 254, 0.9), 0 4px 15px rgba(0,0,0,0.9);
+  }
+
+  #fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="ui-layer">
+  <div class="caption-container" id="captions"></div>
+</div>
+<div id="fade-overlay"></div>
+<canvas id="canvas" width="1280" height="720"></canvas>
+
+<script>
+  window.__narration = "Arey bhai, app development ka tension abhi chhodho! Kyunki aa gaya hai Extiro AI, aapka apna autonomous AI software engineer!";
+  window.__duration = 7.5;
+  
+  window.__words = [
+    { w: "Arey", s: 0.3, e: 0.6 },
+    { w: "bhai,", s: 0.6, e: 0.9 },
+    { w: "app", s: 1.1, e: 1.3 },
+    { w: "development", s: 1.3, e: 1.8 },
+    { w: "ka", s: 1.8, e: 2.0 },
+    { w: "tension", s: 2.0, e: 2.4 },
+    { w: "abhi", s: 2.4, e: 2.7 },
+    { w: "chhodho!", s: 2.7, e: 3.2 },
+    { w: "Kyunki", s: 3.5, e: 3.9 },
+    { w: "aa", s: 3.9, e: 4.1 },
+    { w: "gaya", s: 4.1, e: 4.4 },
+    { w: "hai", s: 4.4, e: 4.6 },
+    { w: "Extiro", s: 4.6, e: 5.1 },
+    { w: "AI,", s: 5.1, e: 5.4 },
+    { w: "aapka", s: 5.6, e: 5.9 },
+    { w: "apna", s: 5.9, e: 6.1 },
+    { w: "autonomous", s: 6.1, e: 6.7 },
+    { w: "AI", s: 6.7, e: 6.9 },
+    { w: "software", s: 6.9, e: 7.2 },
+    { w: "engineer!", s: 7.2, e: 7.5 }
+  ];
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const capContainer = document.getElementById('captions');
+  const fadeOverlay = document.getElementById('fade-overlay');
+
+  // DOM elements setup for words
+  window.__words.forEach((wordObj, i) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.innerText = wordObj.w;
+    if (wordObj.w.toLowerCase().includes('extiro') || wordObj.w.toLowerCase().includes('ai') || wordObj.w.toLowerCase().includes('engineer')) {
+      span.classList.add('highlight');
+    }
+    span.id = `word-${i}`;
+    capContainer.appendChild(span);
+  });
+
+  // GSAP Master Timeline
+  const masterTl = gsap.timeline({ paused: true });
+
+  // Background Grid & Particles State
+  const codeLines = [];
+  for(let i=0; i<25; i++) {
+    codeLines.push({
+      x: XV.rng(i * 12.3) * 1280,
+      y: (XV.rng(i * 45.1) * 800) - 100,
+      speed: 1.5 + XV.rng(i * 7.8) * 3,
+      text: generateRandomCode(i),
+      alpha: 0.1 + XV.rng(i * 3.3) * 0.4
+    });
+  }
+
+  function generateRandomCode(seed) {
+    const snippets = [
+      "const extiro = new AI();", "await extiro.buildApp();", "router.use(autonomous);",
+      "import { Brain } from 'extiro';", "sys.optimize(tensor);", "neural.train(codeBase);",
+      "01011001 01010011", "function deploy() { return true; }", "AI.runQuantumCore();"
+    ];
+    return snippets[Math.floor(XV.rng(seed * 99) * snippets.length)];
+  }
+
+  // Robot Animation Properties container
+  const robot = {
+    x: 640,
+    y: 360,
+    scale: 0,
+    rotation: -0.2,
+    eyeGlow: 0,
+    armAngle: 0,
+    floatOffset: 0
+  };
+
+  const tensionText = {
+    scale: 1,
+    alpha: 1,
+    y: 180
+  };
+
+  // Timeline choreography
+  masterTl
+    // Scene entry: Tension state (0 - 3.2s)
+    .to(tensionText, { y: 160, duration: 3.2, ease: "power1.out" }, 0)
+    
+    // Robot drops in energetically with pulse (3.2s - 4.5s)
+    .to(robot, { scale: 1, rotation: 0, duration: 0.6, ease: "back.out(1.7)" }, 3.2)
+    .to(robot, { floatOffset: 1, duration: 3.7, repeat: -1, yoyo: true, ease: "sine.inOut" }, 3.8)
+    .to(robot, { eyeGlow: 1, duration: 0.4, ease: "power2.out" }, 3.4)
+    
+    // Holographic rings expand
+    .fromTo(codeLines, { alpha: 0.2 }, { alpha: 0.6, duration: 1 }, 3.2);
+
+  // Word animations mapped precisely via timeline or custom update loop
+  window.__words.forEach((w, i) => {
+    masterTl.to(`#word-${i}`, {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      duration: 0.2,
+      ease: "power2.out"
+    }, w.s);
+
+    masterTl.to(`#word-${i}`, {
+      opacity: 0.3,
+      scale: 0.95,
+      duration: 0.2,
+      ease: "power2.in"
+    }, w.e);
+  });
+
+  // Highlight active word glow dynamically
+  function updateWords(t) {
+    window.__words.forEach((w, i) => {
+      const el = document.getElementById(`word-${i}`);
+      if (!el) return;
+      if (t >= w.s && t <= w.e + 0.1) {
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0px) scale(1.08)';
+      } else if (t > w.e + 0.1) {
+        el.style.opacity = '0.4';
+        el.style.transform = 'translateY(0px) scale(0.95)';
+      } else {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(20px) scale(0.9)';
+      }
+    });
+  }
+
+  function render(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // 1. Background Neon Grid & Radial Gradient
+    const bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+    bgGrad.addColorStop(0, '#101835');
+    bgGrad.addColorStop(1, '#04050a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.04)';
+    ctx.lineWidth = 1;
+    const gridSize = 60;
+    const gridOffset = (t * 20) % gridSize;
+    
+    ctx.beginPath();
+    for (let x = 0; x <= 1280; x += gridSize) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 720);
+    }
+    for (let y = gridOffset; y <= 720; y += gridSize) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(1280, y);
+    }
+    ctx.stroke();
+
+    // 2. Falling Code Lines (Matrix style futuristic background)
+    ctx.font = '14px "Noto Sans", monospace';
+    codeLines.forEach((cl, idx) => {
+      cl.y += cl.speed;
+      if (cl.y > 800) cl.y = -50;
+      ctx.fillStyle = `rgba(0, 242, 254, ${cl.alpha * (t < 3.2 ? 0.3 : 1)})`;
+      ctx.fillText(cl.text, cl.x % 1200, cl.y);
+    });
+
+    // 3. Tension Phase Visual (0s - 3.2s)
+    if (t < 3.5) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - (t - 2.5) / 0.7);
+      ctx.fillStyle = 'rgba(255, 70, 70, 0.15)';
+      ctx.fillRect(0, 0, 1280, 720);
+
+      // Warning glitch box
+      ctx.strokeStyle = '#ff4646';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(340, 200, 600, 250);
+
+      ctx.fillStyle = '#ff4646';
+      ctx.font = 'bold 28px "Noto Sans Devanagari", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText("⚠️ APP DEVELOPMENT STRESS ⚠️", 640, 260);
+
+      ctx.font = '20px "Noto Sans", sans-serif';
+      ctx.fillStyle = '#ff8888';
+      ctx.fillText("Bugs • Complex Logic • Endless Configuration", 640, 310);
+      
+      // Broken code simulation
+      ctx.font = '16px monospace';
+      ctx.fillStyle = '#ff4646';
+      ctx.fillText("ERR_SYNTAX_CRITICAL_OVERLOAD_99x", 640, 370);
+      ctx.restore();
+    }
+
+    // 4. Robot & AI Entry Phase (3.2s onwards)
+    if (t >= 3.0) {
+      ctx.save();
+      
+      const floatY = Math.sin(t * 3) * 15 * robot.floatOffset;
+      const rx = 640;
+      const ry = 330 + floatY;
+
+      ctx.translate(rx, ry);
+      ctx.scale(robot.scale, robot.scale);
+      ctx.rotate(robot.rotation);
+
+      // Holographic base pedestal glow
+      const baseGrad = ctx.createRadialGradient(0, 120, 10, 0, 120, 160);
+      baseGrad.addColorStop(0, 'rgba(0, 242, 254, 0.4)');
+      baseGrad.addColorStop(1, 'rgba(0, 242, 254, 0)');
+      ctx.fillStyle = baseGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 120, 160, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Energy shield rings
+      ctx.strokeStyle = `rgba(0, 242, 254, ${0.3 + Math.sin(t * 5) * 0.2})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 140 + Math.sin(t * 4) * 10, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Robot Body / Torso
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#00f2fe';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-70, -40, 140, 130, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      // Core Arc Reactor / AI Logo in chest
+      ctx.fillStyle = '#00f2fe';
+      ctx.shadowColor = '#00f2fe';
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.arc(0, 20, 25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0; // reset
+
+      ctx.fillStyle = '#070814';
+      ctx.beginPath();
+      ctx.arc(0, 20, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner spinning core inside reactor
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 20, 8, t * 5, t * 5 + Math.PI);
+      ctx.stroke();
+
+      // Robot Head
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#00f2fe';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-80, -130, 160, 80, 25);
+      ctx.fill();
+      ctx.stroke();
+
+      // Robot Visor / Eyes (Glowing Neon Cyan)
+      ctx.shadowColor = '#00f2fe';
+      ctx.shadowBlur = 25 * robot.eyeGlow;
+      ctx.fillStyle = '#00f2fe';
+      ctx.beginPath();
+      ctx.roundRect(-60, -110, 120, 35, 10);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Visor digital lines scan effect
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const scanX = -40 + ((t * 80) % 80);
+      ctx.moveTo(scanX, -100);
+      ctx.lineTo(scanX + 20, -100);
+      ctx.moveTo(scanX - 20, -90);
+      ctx.lineTo(scanX, -90);
+      ctx.stroke();
+
+      // Antenna
+      ctx.strokeStyle = '#00f2fe';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -130);
+      ctx.lineTo(0, -160);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = '#00f2fe';
+      ctx.shadowBlur = 15;
+      ctx.beginPath();
+      ctx.arc(0, -165, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Dynamic Arms in Energetic Pose
+      // Left Arm
+      ctx.strokeStyle = '#00f2fe';
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-70, -10);
+      ctx.lineTo(-120 + Math.sin(t*6)*10, 10);
+      ctx.lineTo(-140, -30 + Math.cos(t*6)*10);
+      ctx.stroke();
+
+      // Right Arm (Pointing / energetic flex)
+      ctx.beginPath();
+      ctx.moveTo(70, -10);
+      ctx.lineTo(130, -20);
+      ctx.lineTo(150, -70);
+      ctx.stroke();
+
+      // Floating Hologram UI element emerging from right hand
+      ctx.save();
+      ctx.translate(150, -80);
+      ctx.rotate(Math.sin(t*2) * 0.1);
+      ctx.fillStyle = 'rgba(0, 242, 254, 0.15)';
+      ctx.strokeStyle = '#00f2fe';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(0, -50, 160, 90, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 12px "Noto Sans", sans-serif';
+      ctx.fillText("EXTIRO AI v2.4", 12, -28);
+      ctx.fillStyle = '#00f2fe';
+      ctx.font = '10px monospace';
+      ctx.fillText("> Autonomous Mode", 12, -8);
+      ctx.fillText("> Compiling App...", 12, 10);
+      ctx.fillText("> Status: READY", 12, 28);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 5. Vignette & Cinematic Overlay
+    const vigGrad = ctx.createRadialGradient(640, 360, 400, 640, 360, 750);
+    vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    vigGrad.addColorStop(1, 'rgba(0,0,0,0.75)');
+    ctx.fillStyle = vigGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Fade overlay update
+    fadeOverlay.style.opacity = XV.fade(t, window.__duration);
+  }
+
+  window.__seek = function(t) {
+    masterTl.time(t);
+    updateWords(t);
+    render(t);
+  };
+</script>
+</body>
+</html>
