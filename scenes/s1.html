@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background: #05050f;
+  font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+  user-select: none;
+}
+#canvas {
+  width: 1280px;
+  height: 720px;
+  display: block;
+}
+.overlay {
+  position: absolute;
+  top: 0; left: 0; width: 1280px; height: 720px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.subtitle-box {
+  position: absolute;
+  bottom: 50px;
+  width: 1280px;
+  text-align: center;
+  padding: 0 80px;
+  box-sizing: border-box;
+  z-index: 10;
+}
+.word {
+  display: inline-block;
+  font-size: 42px;
+  font-weight: 900;
+  color: #ffffff;
+  margin: 0 6px;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 30px rgba(0, 242, 254, 0.6);
+  opacity: 0.2;
+  transform: translateY(15px) scale(0.95);
+  transition: none;
+}
+.word.active {
+  opacity: 1;
+  color: #00f2fe;
+  transform: translateY(0px) scale(1.05);
+  text-shadow: 0 0 35px rgba(0, 242, 254, 0.9), 0 0 10px rgba(255,255,255,0.8);
+}
+#fade-div {
+  position: absolute;
+  top: 0; left: 0; width: 1280px; height: 720px;
+  background: #000;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 100;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<canvas id="canvas" width="1280" height="720"></canvas>
+<div class="overlay">
+  <div class="subtitle-box" id="subtitleBox"></div>
+</div>
+<div id="fade-div"></div>
+
+<script>
+const narrationText = "Sirf bolo kya chahiye, aur Extiro AI khud poora app ya 3D game likh kar APK bana dega ek hi second me!";
+window.__narration = narrationText;
+window.__duration = 6.5;
+
+window.__words = [
+  {w: "Sirf", s: 0.3, e: 0.6},
+  {w: "bolo", s: 0.6, e: 0.9},
+  {w: "kya", s: 0.9, e: 1.1},
+  {w: "chahiye,", s: 1.1, e: 1.6},
+  {w: "aur", s: 1.8, e: 2.0},
+  {w: "Extiro", s: 2.0, e: 2.4},
+  {w: "AI", s: 2.4, e: 2.7},
+  {w: "khud", s: 2.8, e: 3.1},
+  {w: "poora", s: 3.1, e: 3.4},
+  {w: "app", s: 3.4, e: 3.8},
+  {w: "ya", s: 3.8, e: 4.0},
+  {w: "3D", s: 4.0, e: 4.3},
+  {w: "game", s: 4.3, e: 4.6},
+  {w: "likh", s: 4.6, e: 4.9},
+  {w: "kar", s: 4.9, e: 5.1},
+  {w: "APK", s: 5.1, e: 5.5},
+  {w: "bana", s: 5.5, e: 5.8},
+  {w: "dega", s: 5.8, e: 6.0},
+  {w: "ek", s: 6.0, e: 6.2},
+  {w: "hi", s: 6.2, e: 6.3},
+  {w: "second", s: 6.3, e: 6.5}
+];
+
+const subBox = document.getElementById('subtitleBox');
+window.__words.forEach((item, idx) => {
+  const span = document.createElement('span');
+  span.className = 'word';
+  span.id = 'w-' + idx;
+  span.innerText = item.w;
+  subBox.appendChild(span);
+});
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function drawScene(t) {
+  ctx.fillStyle = '#05050f';
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Background grid lines (cyberpunk tech vibe)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 242, 254, 0.04)';
+  ctx.lineWidth = 1;
+  let gridSize = 40;
+  let gridOffset = (t * 20) % gridSize;
+  for (let x = 0; x <= 1280; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 720);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= 720; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1280, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Floating background particles
+  for (let i = 0; i < 40; i++) {
+    let px = (XV.rng(i * 99 + 1) * 1280 + t * (10 + i * 2)) % 1280;
+    let py = (XV.rng(i * 99 + 2) * 720 + Math.sin(t + i) * 20) % 720;
+    let pSize = XV.rng(i * 99 + 3) * 3 + 1;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(0, 242, 254, 0.3)' : 'rgba(255, 0, 128, 0.3)';
+    ctx.beginPath();
+    ctx.arc(px, py, pSize, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // --- ROBOT CHARACTER (Left side) ---
+  let robotX = 320 + Math.sin(t * 2) * 5;
+  let robotY = 400 + Math.cos(t * 3) * 8;
+
+  // Robot shadow/glow
+  let grad = ctx.createRadialGradient(robotX, robotY + 120, 10, robotX, robotY + 120, 100);
+  grad.addColorStop(0, 'rgba(0, 242, 254, 0.25)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(robotX - 120, robotY + 60, 240, 100);
+
+  // Robot Body
+  ctx.save();
+  ctx.translate(robotX, robotY);
+
+  // Body torso
+  ctx.fillStyle = '#111827';
+  ctx.strokeStyle = '#00f2fe';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-60, -20, 120, 130, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  // Chest Core (Glowing reactor)
+  let coreGlow = 0.5 + Math.sin(t * 10) * 0.5;
+  ctx.fillStyle = `rgba(0, 242, 254, ${0.4 + coreGlow * 0.6})`;
+  ctx.shadowColor = '#00f2fe';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.arc(0, 30, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Robot Head
+  ctx.fillStyle = '#1f2937';
+  ctx.strokeStyle = '#00f2fe';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-70, -110, 140, 80, 25);
+  ctx.fill();
+  ctx.stroke();
+
+  // Robot Ears / Antennas
+  ctx.fillStyle = '#00f2fe';
+  ctx.fillRect(-80, -80, 10, 20);
+  ctx.fillRect(70, -80, 10, 20);
+  
+  // Antenna top ball
+  ctx.beginPath();
+  ctx.arc(0, -125, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#ff007f';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, -110);
+  ctx.lineTo(0, -120);
+  ctx.strokeStyle = '#00f2fe';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Eyes (Visor)
+  ctx.fillStyle = '#00f2fe';
+  ctx.shadowColor = '#00f2fe';
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.roundRect(-45, -90, 90, 32, 10);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Visor reflection line
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillRect(-35, -84, 30, 6);
+
+  // --- MAGIC WAND & ARM ---
+  // Right Arm reaching out
+  ctx.strokeStyle = '#1f2937';
+  ctx.lineWidth = 18;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(50, 20);
+  ctx.lineTo(140 + Math.sin(t*5)*5, -10 + Math.cos(t*5)*5);
+  ctx.stroke();
+  ctx.strokeStyle = '#00f2fe';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Wand
+  ctx.save();
+  ctx.translate(140 + Math.sin(t*5)*5, -10 + Math.cos(t*5)*5);
+  ctx.rotate(Math.PI / 4 + Math.sin(t*8) * 0.1);
+  
+  // Wand stick
+  let wandGrad = ctx.createLinearGradient(0, 0, 0, -90);
+  wandGrad.addColorStop(0, '#374151');
+  wandGrad.addColorStop(1, '#00f2fe');
+  ctx.fillStyle = wandGrad;
+  ctx.fillRect(-4, -90, 8, 90);
+
+  // Wand Tip (Star/Sparkle)
+  ctx.shadowColor = '#ff007f';
+  ctx.shadowBlur = 25;
+  ctx.fillStyle = '#ff007f';
+  ctx.beginPath();
+  ctx.arc(0, -95, 12 + Math.sin(t*15)*4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Star particles shooting from wand
+  ctx.restore();
+  ctx.restore();
+
+  // --- CODE BLOCKS & ELEMENTS EMERGING FROM WAND (Right Side) ---
+  let progressEffect = XV.prog(t, 1.5, 6.0);
+
+  // Swirling code blocks and UI elements
+  let codeItems = [
+    { text: "function app() {", x: 650, y: 220, color: "#00f2fe", size: 20 },
+    { text: "const ai = Extiro.init();", x: 720, y: 280, color: "#10b981", size: 18 },
+    { text: "render3DGame();", x: 680, y: 350, color: "#f59e0b", size: 22 },
+    { text: "<UI.Button text='APK Ready' />", x: 750, y: 420, color: "#ec4899", size: 19 },
+    { text: "export default APK;", x: 700, y: 490, color: "#6366f1", size: 20 }
+  ];
+
+  codeItems.forEach((item, index) => {
+    let delayFactor = index * 0.15;
+    let localProg = XV.clamp((progressEffect - delayFactor) * 1.5, 0, 1);
+    if (localProg <= 0) return;
+
+    let floatX = item.x + Math.sin(t * 3 + index) * 15;
+    let floatY = item.y + Math.cos(t * 2 + index) * 10 - (1 - localProg) * 50;
+    
+    ctx.save();
+    ctx.globalAlpha = localProg;
+    ctx.translate(floatX, floatY);
+    ctx.scale(localProg, localProg);
+
+    // Code background box
+    ctx.fillStyle = 'rgba(17, 24, 39, 0.85)';
+    ctx.strokeStyle = item.color;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = item.color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(-10, -25, ctx.measureText(item.text).width + 30, 40, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Code text
+    ctx.fillStyle = item.color;
+    ctx.font = `bold ${item.size}px 'Noto Sans', sans-serif`;
+    ctx.fillText(item.text, 5, 2);
+
+    ctx.restore();
+  });
+
+  // --- MAGICAL SPARKLE TRAIL FROM WAND TO CENTER ---
+  for (let i = 0; i < 15; i++) {
+    let st = (t * 4 - i * 0.15) % 2;
+    if (st < 0) continue;
+    let sx = XV.lerp(460, 800, st / 2) + Math.sin(i * 5) * 20;
+    let sy = XV.lerp(350, 250, st / 2) + Math.cos(i * 3) * 20;
+    
+    ctx.fillStyle = i % 2 === 0 ? '#00f2fe' : '#ff007f';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.max(0, 6 * (1 - st / 2)), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // --- FINAL APK ICON REVEAL (Hero element on the right) ---
+  let apkProg = XV.prog(t, 4.2, 6.2);
+  if (apkProg > 0) {
+    ctx.save();
+    let apkX = 980;
+    let apkY = 320;
+    
+    ctx.translate(apkX, apkY);
+    let scale = XV.ease('backOut', apkProg);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = apkProg;
+
+    // Outer Glow / Aura
+    let apkGlow = ctx.createRadialGradient(0, 0, 40, 0, 0, 160);
+    apkGlow.addColorStop(0, 'rgba(0, 242, 254, 0.4)');
+    apkGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = apkGlow;
+    ctx.fillRect(-160, -160, 320, 320);
+
+    // Smartphone / APK Card Body
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 6;
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.roundRect(-90, -130, 180, 260, 28);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Phone Screen / Header
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(-75, -110, 150, 220, 16);
+    ctx.fill();
+
+    // Android / APK Robot Icon inside Phone
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.arc(0, -20, 32, Math.PI, 0, false);
+    ctx.fill();
+    // Eyes
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-12, -30, 4, 0, Math.PI * 2);
+    ctx.arc(12, -30, 4, 0, Math.PI * 2);
+    ctx.fill();
+    // Body & limbs
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(-26, -10, 52, 55);
+    ctx.fillRect(-38, -10, 10, 40);
+    ctx.fillRect(28, -10, 10, 40);
+    ctx.fillRect(-20, 48, 12, 35);
+    ctx.fillRect(8, 48, 12, 35);
+
+    // "APK" Badge Banner
+    ctx.fillStyle = '#ff007f';
+    ctx.shadowColor = '#ff007f';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.roundRect(-70, 75, 140, 35, 10);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px "Noto Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('APK READY', 0, 93);
+
+    // Sparkles around APK
+    let spAngle = t * 3;
+    let spDist = 110;
+    for (let i = 0; i < 4; i++) {
+      let a = spAngle + (i * Math.PI / 2);
+      let sx = Math.cos(a) * spDist;
+      let sy = Math.sin(a) * spDist;
+      ctx.fillStyle = '#00f2fe';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // --- LIGHTNING / LASER SPEED EFFECT FOR "1 SECOND" ---
+  let lightningProg = XV.prog(t, 5.8, 6.4);
+  if (lightningProg > 0 && lightningProg < 1) {
+    ctx.save();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.moveTo(850, 50);
+    ctx.lineTo(920, 200);
+    ctx.lineTo(890, 280);
+    ctx.lineTo(980, 400);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// GSAP timeline setup for UI subtitles sync
+let tl = gsap.timeline({paused: true});
+
+window.__seek = function(t) {
+  tl.time(t);
+  
+  // Fade overlay control
+  let fadeDiv = document.getElementById('fade-div');
+  let fadeVal = XV.fade(t, window.__duration);
+  fadeDiv.style.opacity = fadeVal;
+
+  // Render canvas frame
+  drawScene(t);
+
+  // Subtitle active word highlighting
+  window.__words.forEach((item, index) => {
+    let el = document.getElementById('w-' + index);
+    if (t >= item.s && t <= item.e) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  });
+};
+</script>
+</body>
+</html>
