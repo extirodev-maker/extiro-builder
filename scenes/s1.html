@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700;900&family=Noto+Sans+Devanagari:wght@400;700;900&display=swap');
+  
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #070913;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+  }
+
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+
+  .caption-container {
+    position: absolute;
+    bottom: 40px;
+    left: 0;
+    width: 1280px;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .word {
+    display: inline-block;
+    font-size: 38px;
+    font-weight: 900;
+    color: #ffffff;
+    margin: 0 6px;
+    opacity: 0.15;
+    transform: translateY(15px) scale(0.95);
+    transition: none;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 10px rgba(100,200,255,0.3);
+  }
+
+  .word.active {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    color: #38ef7d;
+    text-shadow: 0 0 25px rgba(56, 239, 125, 0.8), 0 4px 20px rgba(0,0,0,0.9);
+  }
+
+  .word.highlight {
+    color: #00f2fe;
+    text-shadow: 0 0 25px rgba(0, 242, 254, 0.8), 0 4px 20px rgba(0,0,0,0.9);
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<canvas id="stage" width="960" height="540"></canvas>
+<div class="caption-container" id="captions"></div>
+<div id="fade-overlay" style="position:absolute;top:0;left:0;width:1280px;height:720px;background:#000;pointer-events:none;z-index:100;"></div>
+
+<script>
+  const textNarration = "Na koi complex setup, na koi lamba code likhne ka jhanjhat. Bas ek line bolo aur Extiro AI poora app ya 3D game tayar kar dega!";
+  window.__narration = textNarration;
+  window.__duration = 8.0;
+  window.__words = XV.words(textNarration, 0.3);
+
+  // Build Subtitles DOM
+  const capContainer = document.getElementById('captions');
+  window.__words.forEach((item, idx) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.innerText = item.w;
+    span.id = 'w-' + idx;
+    capContainer.appendChild(span);
+  });
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { preserveDrawingBuffer: true });
+
+  // Deterministic RNG seeded
+  function rng(seed) {
+    let x = Math.sin(seed++) * 10000;
+    return x - Math.floor(x);
+  }
+
+  // Particle System for Magic & UI generation
+  const particles = [];
+  for(let i=0; i<120; i++) {
+    particles.push({
+      x: rng(i*1.1) * 960,
+      y: rng(i*2.2) * 540,
+      vx: (rng(i*3.3) - 0.5) * 2,
+      vy: (rng(i*4.4) - 0.5) * 2,
+      size: rng(i*5.5) * 3 + 1,
+      color: rng(i*6.6) > 0.5 ? '#00f2fe' : '#38ef7d',
+      alpha: rng(i*7.7)
+    });
+  }
+
+  function renderScene(t) {
+    ctx.clearRect(0, 0, 960, 540);
+
+    // Background Gradient & Grid
+    let bgGrad = ctx.createRadialGradient(480, 270, 50, 480, 270, 600);
+    bgGrad.addColorStop(0, '#101828');
+    bgGrad.addColorStop(1, '#05070c');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 960, 540);
+
+    // Subtle Perspective Grid
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    let gridOffset = (t * 20) % 40;
+    for(let x=0; x<=960; x+=40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 540);
+      ctx.stroke();
+    }
+    for(let y=0; y<=540; y+=40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + gridOffset);
+      ctx.lineTo(960, y + gridOffset);
+      ctx.stroke();
+    }
+
+    // Floating Particles
+    particles.forEach((p, i) => {
+      let px = (p.x + t * p.vx * 20) % 960;
+      let py = (p.y + t * p.vy * 20) % 540;
+      if(px < 0) px += 960;
+      if(py < 0) py += 540;
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = 0.2 + 0.3 * Math.sin(t * 3 + i);
+      ctx.fillRect(px, py, p.size, p.size);
+    });
+    ctx.globalAlpha = 1.0;
+
+    // Phase 1: Complex Setup & Code Jhanjhat (Crossed out / fading away 0.3s to 2.5s)
+    if (t >= 0.3 && t < 3.2) {
+      let progFade = XV.prog(t, 0.3, 2.5);
+      ctx.save();
+      ctx.globalAlpha = 1 - progFade;
+      
+      // Messy code lines simulation
+      ctx.font = '14px monospace';
+      ctx.fillStyle = 'rgba(255, 90, 90, 0.6)';
+      let messyLines = [
+        "function configServerCluster_v2() {",
+        "  let dep = require('dependency_hell');",
+        "  if(err) throw new Error('Segmentation fault');",
+        "  // TODO: Fix memory leak in native bindings",
+        "  configureWebpack_optimization_Level9();",
+        "}"
+      ];
+      messyLines.forEach((line, idx) => {
+        ctx.fillText(line, 80 + (idx%2)*20, 120 + idx * 28);
+      });
+
+      // Red cross over complex setup
+      ctx.strokeStyle = 'rgba(255, 70, 70, 0.8)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(70, 110);
+      ctx.lineTo(450, 280);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(450, 110);
+      ctx.lineTo(70, 280);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Phase 2: Robot / Wand & Magic Beam (t: 2.2 to 5.5)
+    let wandProgress = XV.prog(t, 2.2, 5.0);
+    if (t >= 2.0 && t <= 7.0) {
+      ctx.save();
+      // Wand holder / Robot Hand position waving across screen
+      let wandX = XV.lerp(150, 520, wandProgress);
+      let wandY = 320 + Math.sin(t * 6) * 40;
+
+      // Magic trail particles behind wand
+      for(let i=0; i<15; i++) {
+        let trailAge = (t * 5 - i * 0.1);
+        if(trailAge > 0) {
+          let tx = wandX - i * 18 + Math.sin(trailAge)*10;
+          let ty = wandY - i * 8 + Math.cos(trailAge)*10;
+          ctx.fillStyle = i % 2 === 0 ? '#00f2fe' : '#38ef7d';
+          ctx.beginPath();
+          ctx.arc(tx, ty, Math.max(0, 8 - i*0.4), 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+
+      // Wand glowing stick
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6;
+      ctx.shadowColor = '#00f2fe';
+      ctx.shadowBlur = 25;
+      ctx.beginPath();
+      ctx.moveTo(wandX - 40, wandY + 40);
+      ctx.lineTo(wandX, wandY);
+      ctx.stroke();
+
+      // Wand tip star glow
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(wandX, wandY, 12, 0, Math.PI*2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Phase 3: The Magical App / 3D Game Instant Emergence (t: 3.5 to 8.0)
+    let appReveal = XV.prog(t, 3.5, 5.2);
+    if (appReveal > 0) {
+      ctx.save();
+      let scale = XV.E.outBack(appReveal);
+      let alpha = Math.min(1, appReveal * 1.5);
+      
+      ctx.globalAlpha = alpha;
+      ctx.translate(620, 270);
+      ctx.scale(scale, scale);
+
+      // App Window Frame (Glassmorphism style)
+      ctx.shadowColor = 'rgba(0, 242, 254, 0.4)';
+      ctx.shadowBlur = 40;
+      ctx.fillStyle = 'rgba(16, 24, 40, 0.85)';
+      ctx.strokeStyle = 'rgba(0, 242, 254, 0.6)';
+      ctx.lineWidth = 2;
+      
+      let w = 480;
+      let h = 340;
+      ctx.beginPath();
+      ctx.roundRect(-w/2, -h/2, w, h, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      // Window Header Bar
+      ctx.fillStyle = 'rgba(25, 35, 55, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(-w/2, -h/2, w, 40, [16, 16, 0, 0]);
+      ctx.fill();
+
+      // Window dots
+      ['#ff5f56', '#ffbd2e', '#27c93f'].forEach((col, idx) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(-w/2 + 25 + idx * 20, -h/2 + 20, 6, 0, Math.PI*2);
+        ctx.fill();
+      });
+
+      // Window Title
+      ctx.fillStyle = '#a0aec0';
+      ctx.font = '13px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Extiro AI - Instant 3D Game & App Studio', 0, -h/2 + 24);
+
+      // App Inside Content: Shiny 3D Game Preview simulation
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-w/2 + 10, -h/2 + 50, w - 20, h - 60);
+      ctx.clip();
+
+      // Dynamic 3D Game scene preview inside app
+      let gameTime = t * 3;
+      let gameGrad = ctx.createLinearGradient(0, -100, 0, 150);
+      gameGrad.addColorStop(0, '#0f0c29');
+      gameGrad.addColorStop(0.5, '#302b63');
+      gameGrad.addColorStop(1, '#24243e');
+      ctx.fillStyle = gameGrad;
+      ctx.fillRect(-w/2 + 10, -h/2 + 50, w - 20, h - 60);
+
+      // Floating 3D Geometric shapes rotating inside game canvas
+      for(let i=0; i<3; i++) {
+        ctx.save();
+        let angle = gameTime + i * 2.1;
+        let cx = -100 + i * 100 + Math.sin(gameTime + i) * 30;
+        let cy = 20 + Math.cos(gameTime * 0.8 + i) * 20;
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        ctx.strokeStyle = i === 0 ? '#00f2fe' : (i === 1 ? '#38ef7d' : '#f7971e');
+        ctx.lineWidth = 3;
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.shadowBlur = 15;
+
+        // Draw wireframe cube / pyramid
+        ctx.strokeRect(-30, -30, 60, 60);
+        ctx.beginPath();
+        ctx.moveTo(-30, -30); ctx.lineTo(30, 30);
+        ctx.moveTo(30, -30); ctx.lineTo(-30, 30);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // HUD elements on game preview
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 16px "Noto Sans", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('SCORE: 9,850', -w/2 + 30, -h/2 + 85);
+      ctx.fillText('HP: 100%', -w/2 + 30, -h/2 + 110);
+
+      // Glowing "PLAYING" Badge
+      ctx.fillStyle = 'rgba(56, 239, 125, 0.2)';
+      ctx.strokeStyle = '#38ef7d';
+      ctx.beginPath();
+      ctx.roundRect(w/2 - 130, -h/2 + 65, 100, 30, 15);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#38ef7d';
+      ctx.font = 'bold 12px "Noto Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LIVE PREVIEW', w/2 - 80, -h/2 + 84);
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Vignette & Cinematic Overlay
+    let vig = ctx.createRadialGradient(480, 270, 300, 480, 270, 550);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, 960, 540);
+  }
+
+  window.__seek = function(t) {
+    // Render Canvas
+    renderScene(t);
+
+    // Update Subtitles / Captions UI
+    window.__words.forEach((item, idx) => {
+      const el = document.getElementById('w-' + idx);
+      if (!el) return;
+      if (t >= item.s && t <= item.e) {
+        el.classList.add('active');
+        if(idx > 12) el.classList.add('highlight');
+      } else {
+        el.classList.remove('active', 'highlight');
+      }
+    });
+
+    // Fade in/out using XV.fade
+    const fadeEl = document.getElementById('fade-overlay');
+    if (fadeEl) {
+      fadeEl.style.opacity = XV.fade(t, window.__duration);
+    }
+  };
+</script>
+</body>
+</html>

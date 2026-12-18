@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Scene 3/3</title>
+<style>
+body{margin:0;width:1280px;height:720px;overflow:hidden;background:#111;font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;}
+#canvas{position:absolute;top:0;left:0;width:1280px;height:720px;}
+#overlay{position:absolute;top:0;left:0;width:1280px;height:720px;background:#000;pointer-events:none;}
+#text{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);color:#fff;font-size:32px;opacity:0;pointer-events:none;}
+</style>
+</head>
+<body>
+<canvas id="canvas" width="960" height="540"></canvas>
+<div id="overlay"></div>
+<div id="text"></div>
+
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<script type="module">
+import * as THREE from 'three';
+</script>
+<script>
+/* ---------- Global Data ---------- */
+window.__duration = 9; // seconds
+window.__narration = "Toh der kis baat ki? Aaj hi Extiro AI ke sath apna pehla app banao aur apni coding ki duniya badal do!";
+window.__words = [
+  {w:"Toh",s:0.3,e:0.7},
+  {w:"der",s:0.7,e:1.1},
+  {w:"kis",s:1.1,e:1.5},
+  {w:"baat",s:1.5,e:1.9},
+  {w:"ki?",s:1.9,e:2.3},
+  {w:"Aaj",s:2.3,e:2.7},
+  {w:"hi",s:2.7,e:3.1},
+  {w:"Extiro",s:3.1,e:3.5},
+  {w:"AI",s:3.5,e:3.9},
+  {w:"ke",s:3.9,e:4.3},
+  {w:"sath",s:4.3,e:4.7},
+  {w:"apna",s:4.7,e:5.1},
+  {w:"pehla",s:5.1,e:5.5},
+  {w:"app",s:5.5,e:5.9},
+  {w:"banao",s:5.9,e:6.3},
+  {w:"aur",s:6.3,e:6.7},
+  {w:"apni",s:6.7,e:7.1},
+  {w:"coding",s:7.1,e:7.5},
+  {w:"ki",s:7.5,e:7.9},
+  {w:"duniya",s:7.9,e:8.3},
+  {w:"badal",s:8.3,e:8.7},
+  {w:"do!",s:8.7,e:9.1}
+];
+
+/* ---------- Canvas Setup ---------- */
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { preserveDrawingBuffer: true });
+ctx.imageSmoothingEnabled = false;
+
+/* ---------- GSAP Timeline ---------- */
+const vars = {
+  robotArm: -Math.PI/2,   // start down
+  userArm: -Math.PI/2,
+  logoOpacity: 0,
+  logoGlow: 0,
+  fadeText: 0
+};
+
+const tl = gsap.timeline({paused:true});
+tl.to(vars, {robotArm: -Math.PI/4, duration:0.5, ease:"power2.out"}, 0.5)   // robot lifts
+  .to(vars, {userArm: -Math.PI/4, duration:0.5, ease:"power2.out"}, 1.0)    // user lifts
+  .to(vars, {logoOpacity:1, logoGlow:0.8, duration:0.6, ease:"expo.out"}, 1.5) // logo appears
+  .to(vars, {logoGlow:0, duration:0.8, ease:"sine.inOut"}, 2.5)               // glow fade
+  .to(vars, {fadeText:1, duration:0.4, ease:"power1.inOut"}, 2.0);           // text fade in
+
+/* ---------- Rendering Function ---------- */
+function render(t){
+  // update timeline
+  tl.time(t, false);
+
+  // clear
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // background gradient
+  const grad = ctx.createLinearGradient(0,0,0,canvas.height);
+  grad.addColorStop(0,'#222');
+  grad.addColorStop(1,'#444');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // draw robot (left side)
+  const robotX = 200;
+  const robotY = 300;
+  ctx.save();
+  ctx.translate(robotX, robotY);
+  // body
+  ctx.fillStyle = '#555';
+  ctx.fillRect(-30,-60,60,120);
+  // head
+  ctx.beginPath();
+  ctx.arc(0,-80,30,0,Math.PI*2);
+  ctx.fillStyle = '#777';
+  ctx.fill();
+  // arm
+  ctx.save();
+  ctx.translate(30,-20);
+  ctx.rotate(vars.robotArm);
+  ctx.strokeStyle = '#999';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.lineTo(40,0);
+  ctx.stroke();
+  // thumb (simple line)
+  ctx.beginPath();
+  ctx.moveTo(40,0);
+  ctx.lineTo(45, -10);
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+
+  // draw user (right side)
+  const userX = 800;
+  const userY = 300;
+  ctx.save();
+  ctx.translate(userX, userY);
+  // body
+  ctx.fillStyle = '#555';
+  ctx.fillRect(-30,-60,60,120);
+  // head
+  ctx.beginPath();
+  ctx.arc(0,-80,30,0,Math.PI*2);
+  ctx.fillStyle = '#777';
+  ctx.fill();
+  // arm
+  ctx.save();
+  ctx.translate(-30,-20);
+  ctx.rotate(vars.userArm);
+  ctx.strokeStyle = '#999';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.lineTo(-40,0);
+  ctx.stroke();
+  // thumb
+  ctx.beginPath();
+  ctx.moveTo(-40,0);
+  ctx.lineTo(-45,-10);
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+
+  // screen with logo (center)
+  const screenW = 300;
+  const screenH = 150;
+  const screenX = canvas.width/2 - screenW/2;
+  const screenY = 150;
+  ctx.save();
+  ctx.globalAlpha = vars.logoOpacity;
+  // screen background
+  ctx.fillStyle = '#111';
+  ctx.fillRect(screenX, screenY, screenW, screenH);
+  // glow effect
+  if(vars.logoGlow>0){
+    ctx.shadowColor = 'rgba(0,200,255,0.8)';
+    ctx.shadowBlur = vars.logoGlow*30;
+  }
+  // logo text
+  ctx.fillStyle = '#0ff';
+  ctx.font = '48px Noto Sans';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Extiro AI', screenX+screenW/2, screenY+screenH/2);
+  ctx.restore();
+
+  // vignette (simple dark border)
+  const vignetteGrad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.width/2*0.6, canvas.width/2, canvas.height/2, canvas.width/2);
+  vignetteGrad.addColorStop(0,'rgba(0,0,0,0)');
+  vignetteGrad.addColorStop(1,'rgba(0,0,0,0.6)');
+  ctx.fillStyle = vignetteGrad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // grain (static noise using XV.noise)
+  const imageData = ctx.getImageData(0,0,canvas.width,canvas.height);
+  const data = imageData.data;
+  for(let i=0;i<data.length;i+=4){
+    const n = XV.noise(i/4, 12345)*15; // deterministic noise
+    data[i] = data[i] + n;
+    data[i+1] = data[i+1] + n;
+    data[i+2] = data[i+2] + n;
+  }
+  ctx.putImageData(imageData,0,0);
+}
+
+/* ---------- __seek Definition ---------- */
+window.__seek = function(t){
+  // clamp t
+  t = Math.max(0, Math.min(t, window.__duration));
+  // fade overlay
+  const overlay = document.getElementById('overlay');
+  const fadeIn = XV.fade(t,0.4);
+  const fadeOut = XV.fade(window.__duration - t,0.4);
+  const opacity = Math.max(fadeIn, fadeOut);
+  overlay.style.opacity = opacity;
+  // text reveal
+  const textDiv = document.getElementById('text');
+  const currentWord = window.__words.find(w=>t>=w.s && t<w.e);
+  if(currentWord){
+    textDiv.textContent = currentWord.w;
+    textDiv.style.opacity = vars.fadeText;
+  }else{
+    textDiv.textContent = "";
+    textDiv.style.opacity = 0;
+  }
+  // render scene
+  render(t);
+};
+
+/* ---------- Initial Call (for static preview) ---------- */
+window.__seek(0);
+</script>
+</body>
+</html>

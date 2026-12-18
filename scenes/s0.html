@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0b0f19;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+}
+
+#canvas-container {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+}
+
+canvas {
+    width: 1280px;
+    height: 720px;
+    display: block;
+}
+
+/* HTML Subtitle Overlay aligned with audio */
+#subtitle-container {
+    position: absolute;
+    bottom: 50px;
+    width: 1280px;
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.word {
+    display: inline-block;
+    font-size: 42px;
+    font-weight: 900;
+    color: #ffffff;
+    margin: 0 6px;
+    opacity: 0;
+    transform: translateY(20px) scale(0.8);
+    text-shadow: 0 4px 20px rgba(0,0,0,0.6);
+}
+
+.word.highlight {
+    color: #00ffcc;
+    text-shadow: 0 0 25px rgba(0,255,204,0.8), 0 4px 20px rgba(0,0,0,0.8);
+}
+
+#fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000000;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 100;
+}
+</style>
+
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<div id="canvas-container">
+    <canvas id="stage" width="1280" height="720"></canvas>
+</div>
+
+<div id="subtitle-container"></div>
+<div id="fade-overlay"></div>
+
+<script>
+const narrationText = "Milie Extiro AI se, jo aapke phone ke andar baith kar aapke saare coding aur app building ke sapne sach kar deta hai!";
+const wordsData = XV.words(narrationText, 0.3);
+window.__narration = narrationText;
+window.__words = wordsData;
+window.__duration = 6.0;
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const subContainer = document.getElementById('subtitle-container');
+const fadeOverlay = document.getElementById('fade-overlay');
+
+// Populate Subtitles DOM
+subContainer.innerHTML = wordsData.map(item => `<span class="word" id="w-${item.i}">${item.w}</span>`).join('');
+const wordElements = wordsData.map(item => document.getElementById(`w-${item.i}`));
+
+// GSAP Timeline for animations
+const tl = gsap.timeline({ paused: true });
+
+// Visual state object for GSAP to interpolate
+const animState = {
+    bgRot: 0,
+    phoneY: 150,
+    phoneScale: 0,
+    phoneRot: 0,
+    robotY: 250,
+    robotScale: 0,
+    waveAngle: 0,
+    eyeGlow: 0,
+    codeStream: 0,
+    pulse: 1
+};
+
+// Setup Timeline animations based on exact word timings (Start at 0.3s)
+// "Milie" (0.3s) -> Phone and Robot spawn
+tl.to(animState, { phoneScale: 1, phoneY: 0, phoneRot: 0, duration: 0.8, ease: "back.out(1.7)" }, 0.3)
+  .to(animState, { robotScale: 1, robotY: -40, duration: 0.7, ease: "elastic.out(1, 0.5)" }, 0.6)
+  .to(animState, { eyeGlow: 1, duration: 0.3 }, 0.8)
+
+// "Extiro AI se" -> Waving & vibrant background rotation
+  .to(animState, { waveAngle: 0.5, bgRot: Math.PI, duration: 0.6, yoyo: true, repeat: 3, ease: "sine.inOut" }, 1.0)
+  
+// "phone ke andar baith kar" -> Code stream particles emerge
+  .to(animState, { codeStream: 100, duration: 2.0, ease: "none" }, 2.0)
+
+// "coding aur app building" -> Pulse & joy
+  .to(animState, { pulse: 1.15, duration: 0.3, yoyo: true, repeat: 3, ease: "power1.inOut" }, 3.5)
+
+// "sapne sach kar deta hai!" -> Grand final pop
+  .to(animState, { phoneScale: 1.05, robotY: -60, duration: 0.5, ease: "power2.out" }, 4.8);
+
+
+window.__seek = function(t) {
+    // 1. Seek GSAP timeline
+    tl.time(t);
+
+    // 2. Clear canvas with rich deep dark gradient
+    ctx.clearRect(0, 0, 1280, 720);
+
+    const bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+    bgGrad.addColorStop(0, '#161f38');
+    bgGrad.addColorStop(0.5, '#0b0f19');
+    bgGrad.addColorStop(1, '#05070a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 1280);
+
+    // Dynamic background vibrant shapes (floating geometric tech particles)
+    ctx.save();
+    ctx.translate(640, 360);
+    ctx.rotate(animState.bgRot * 0.2);
+    for(let i=0; i<8; i++) {
+        let angle = (i / 8) * Math.PI * 2;
+        let x = Math.cos(angle) * 350;
+        let y = Math.sin(angle) * 200;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(0, 255, 204, 0.04)' : 'rgba(110, 86, 207, 0.04)';
+        ctx.beginPath();
+        ctx.arc(x, y, 120 + Math.sin(t*2 + i)*30, 0, Math.PI*2);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Draw Phone (Modern Bezier Smartphone)
+    ctx.save();
+    ctx.translate(640, 360 + animState.phoneY);
+    ctx.scale(animState.phoneScale * animState.pulse, animState.phoneScale * animState.pulse);
+    ctx.rotate(animState.phoneRot);
+
+    // Phone Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath();
+    ctx.roundRect(-130, -230, 260, 480, 40);
+    ctx.fill();
+
+    // Phone Outer Body
+    const phoneGrad = ctx.createLinearGradient(-120, -220, 120, 220);
+    phoneGrad.addColorStop(0, '#2a3b5c');
+    phoneGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = phoneGrad;
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-120, -210, 240, 420, 32);
+    ctx.fill();
+    ctx.stroke();
+
+    // Phone Screen (Inner)
+    ctx.fillStyle = '#06080f';
+    ctx.beginPath();
+    ctx.roundRect(-108, -195, 216, 390, 24);
+    ctx.fill();
+
+    // Screen UI Elements (Code Editor Mockup)
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-108, -195, 216, 35);
+    
+    // UI dots
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(-88, -177, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(-72, -177, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(-56, -177, 5, 0, Math.PI*2); ctx.fill();
+
+    // Code lines inside phone screen
+    const codeColors = ['#00ffcc', '#ff007f', '#38bdf8', '#cbd5e1', '#a78bfa'];
+    for(let r=0; r<10; r++) {
+        let yPos = -140 + r * 22;
+        let wLen = 40 + (r * 17) % 90;
+        ctx.fillStyle = codeColors[r % codeColors.length];
+        ctx.fillRect(-90, yPos, wLen, 8);
+    }
+
+    // Code Stream particles rising from phone
+    if(animState.codeStream > 0) {
+        for(let p=0; p<15; p++) {
+            let pY = (-100 - ((t * 150 + p * 35) % 350));
+            let pX = -70 + ((p * 31) % 150);
+            let alpha = Math.max(0, 1 - Math.abs(pY) / 300);
+            ctx.fillStyle = `rgba(0, 255, 204, ${alpha * 0.8})`;
+            ctx.font = '12px monospace';
+            ctx.fillText(p % 2 === 0 ? '</>' : '{ai}', pX, pY);
+        }
+    }
+    ctx.restore();
+
+    // Phone Notch / Island
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-40, -190, 80, 16, 8);
+    ctx.fill();
+
+    ctx.restore(); // End Phone
+
+    // 4. Draw Cute Robot (Extiro AI Mascot) coming out from phone top
+    ctx.save();
+    ctx.translate(640, 310 + animState.robotY);
+    ctx.scale(animState.robotScale, animState.robotScale);
+
+    // Robot Shadow/Glow
+    const rGlow = ctx.createRadialGradient(0, 0, 10, 0, 0, 90);
+    rGlow.addColorStop(0, 'rgba(0, 255, 204, 0.4)');
+    rGlow.addColorStop(1, 'rgba(0, 255, 204, 0)');
+    ctx.fillStyle = rGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 90, 0, Math.PI*2);
+    ctx.fill();
+
+    // Robot Antenna & Beam
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -45);
+    ctx.lineTo(0, -70);
+    ctx.stroke();
+    
+    ctx.fillStyle = '#ff007f';
+    ctx.beginPath();
+    ctx.arc(0, -73, 7, 0, Math.PI*2);
+    ctx.fill();
+
+    // Robot Head (Rounded cute box)
+    const headGrad = ctx.createLinearGradient(-50, -50, 50, 50);
+    headGrad.addColorStop(0, '#ffffff');
+    headGrad.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-50, -45, 100, 85, 28);
+    ctx.fill();
+    ctx.stroke();
+
+    // Robot Visor (Screen Face)
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.roundRect(-40, -32, 80, 50, 16);
+    ctx.fill();
+
+    // Robot Eyes (Animated happy glowing arcs)
+    ctx.strokeStyle = '#00ffcc';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    
+    // Left Eye
+    ctx.beginPath();
+    ctx.arc(-18, -8, 8, Math.PI, 0, false);
+    ctx.stroke();
+
+    // Right Eye
+    ctx.beginPath();
+    ctx.arc(18, -8, 8, Math.PI, 0, false);
+    ctx.stroke();
+
+    // Robot Mouth (Happy smile)
+    ctx.strokeStyle = '#ff007f';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -2, 10, 0, Math.PI, false);
+    ctx.stroke();
+
+    // Robot Arms & Waving Hand
+    ctx.save();
+    // Left arm (resting)
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-45, 10);
+    ctx.lineTo(-65, 30);
+    ctx.stroke();
+
+    // Right arm (Waving!)
+    ctx.translate(45, 10);
+    ctx.rotate(Math.sin(t * 12) * 0.4 + animState.waveAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(35, -25);
+    ctx.stroke();
+    // Hand ball
+    ctx.fillStyle = '#00ffcc';
+    ctx.beginPath();
+    ctx.arc(38, -28, 9, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore(); // End Robot
+
+    // 5. Subtitles Sync & Highlights
+    wordElements.forEach((el, idx) => {
+        const item = wordsData[idx];
+        if (t >= item.s && t <= item.e + 0.3) {
+            el.style.opacity = 1;
+            el.style.transform = 'translateY(0) scale(1)';
+            if (t >= item.s && t <= item.e) {
+                el.classList.add('highlight');
+            } else {
+                el.classList.remove('highlight');
+            }
+        } else if (t > item.e + 0.3) {
+            el.style.opacity = 0.6;
+            el.style.transform = 'translateY(0) scale(1)';
+            el.classList.remove('highlight');
+        } else {
+            el.style.opacity = 0;
+            el.style.transform = 'translateY(20px) scale(0.8)';
+            el.classList.remove('highlight');
+        }
+    });
+
+    // 6. Fade In / Fade Out overlay handling
+    const fadeOpacity = XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = fadeOpacity;
+};
+
+// Initial render at t=0
+window.__seek(0);
+</script>
+
+</body>
+</html>
