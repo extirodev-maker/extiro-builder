@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #0b0f19;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+}
+#canvas-container {
+    position: absolute;
+    width: 1280px;
+    height: 720px;
+}
+canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+}
+.overlay-text {
+    position: absolute;
+    width: 1280px;
+    top: 520px;
+    text-align: center;
+    font-size: 44px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8);
+    pointer-events: none;
+    z-index: 10;
+}
+.word {
+    display: inline-block;
+    white-space: pre;
+    opacity: 0;
+    transform: translateY(20px);
+}
+#fade-layer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 1280px; height: 720px;
+    background: #000;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 1;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="canvas-container">
+    <canvas id="c" width="1280" height="720"></canvas>
+</div>
+<div class="overlay-text" id="caption"></div>
+<div id="fade-layer"></div>
+
+<script>
+window.__duration = 5.0;
+window.__narration = "Jab coding ka bhut sawar ho aur laptop hang ho jaye, toh ghabrana nahi hai, Extiro AI ko bulana hai!";
+window.__words = [
+    {w: "Jab", s: 0.30, e: 0.55},
+    {w: " coding", s: 0.55, e: 0.95},
+    {w: " ka", s: 0.95, e: 1.15},
+    {w: " bhut", s: 1.15, e: 1.50},
+    {w: " sawar", s: 1.50, e: 1.85},
+    {w: " ho", s: 1.85, e: 2.05},
+    {w: " aur", s: 2.05, e: 2.30},
+    {w: " laptop", s: 2.30, e: 2.75},
+    {w: " hang", s: 2.75, e: 3.10},
+    {w: " ho", s: 3.10, e: 3.25},
+    {w: " jaye,", s: 3.25, e: 3.70},
+    {w: " toh", s: 3.80, e: 4.00},
+    {w: " ghabrana", s: 4.00, e: 4.45},
+    {w: " nahi", s: 4.45, e: 4.75},
+    {w: " hai,", s: 4.75, e: 5.00}
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const captionEl = document.getElementById('caption');
+const fadeLayer = document.getElementById('fade-layer');
+
+// Setup words in DOM
+captionEl.innerHTML = window.__words.map(item => `<span class="word">${item.w}</span>`).join('');
+const wordSpans = captionEl.querySelectorAll('.word');
+
+// GSAP Timeline setup
+const tl = gsap.timeline({ paused: true });
+
+// Background elements animation
+tl.fromTo("#canvas-container", {filter: "brightness(0.5)"}, {filter: "brightness(1)", duration: 0.5, ease: "power2.out"}, 0);
+
+window.__seek = function(t) {
+    // Fade in/out
+    fadeLayer.style.opacity = XV.fade(t, window.__duration);
+
+    // Sync GSAP timeline
+    tl.time(t);
+
+    // Sync Word highlights & appearance
+    window.__words.forEach((wordObj, i) => {
+        const span = wordSpans[i];
+        if (t >= wordObj.s) {
+            const progress = Math.min(1, (t - wordObj.s) / 0.15);
+            span.style.opacity = progress;
+            span.style.transform = `translateY(${20 * (1 - progress)}px)`;
+            
+            // Highlight current active word
+            if (t >= wordObj.s && t <= wordObj.e) {
+                span.style.color = "#00ffcc";
+                span.style.textShadow = "0 0 15px rgba(0,255,204,0.8)";
+            } else {
+                span.style.color = "#ffffff";
+                span.style.textShadow = "0 4px 20px rgba(0,0,0,0.8)";
+            }
+        } else {
+            span.style.opacity = 0;
+            span.style.transform = `translateY(20px)`;
+        }
+    });
+
+    // Render Canvas Graphics 2D
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // --- Background Grid / Cyber Grid ---
+    ctx.strokeStyle = 'rgba(0, 255, 204, 0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < 1280; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 720); ctx.stroke();
+    }
+    for (let y = 0; y < 720; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1280, y); ctx.stroke();
+    }
+
+    // --- Laptop Body & Screen ---
+    ctx.save();
+    let laptopShake = 0;
+    if (t > 2.2 && t < 3.5) {
+        laptopShake = Math.sin(t * 50) * Math.min(6, (t - 2.2) * 6);
+    }
+    
+    const lx = 390 + laptopShake;
+    const ly = 160;
+
+    // Laptop Base
+    ctx.fillStyle = '#1e2530';
+    ctx.beginPath();
+    ctx.roundRect(lx - 100, ly + 280, 700, 30, [0, 0, 15, 15]);
+    ctx.fill();
+    ctx.strokeStyle = '#3a4454';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Hinge
+    ctx.fillStyle = '#121720';
+    ctx.fillRect(lx + 100, ly + 270, 300, 12);
+
+    // Screen Bezel
+    ctx.fillStyle = '#0f141d';
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, 500, 275, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#2d3748';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Screen Display (Code Editor View)
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(lx + 12, ly + 12, 476, 251, 6);
+    ctx.clip();
+
+    // Screen background
+    ctx.fillStyle = '#090d14';
+    ctx.fillRect(lx + 12, ly + 12, 476, 251);
+
+    if (t < 3.3) {
+        // Messy code lines (Hang state)
+        ctx.font = '12px monospace';
+        const codeLines = [
+            "function overloadSystem() {",
+            "  while(true) {",
+            "    console.log('CRASH IMMINENT');",
+            "    memoryLeak();",
+            "  }",
+            "}",
+            "// ERROR: SEGMENTATION FAULT",
+            "// CPU AT 100% - FREEZE DETECTED"
+        ];
+        codeLines.forEach((line, idx) => {
+            ctx.fillStyle = idx > 5 ? '#ff3366' : (idx % 2 === 0 ? '#38bdf8' : '#a855f7');
+            ctx.fillText(line, lx + 25, ly + 40 + (idx * 22));
+        });
+
+        // Glitch overlay bars
+        if (Math.floor(t * 10) % 3 === 0) {
+            ctx.fillStyle = 'rgba(255, 51, 102, 0.15)';
+            ctx.fillRect(lx + 12, ly + 50 + (t * 100) % 150, 476, 30);
+        }
+    } else {
+        // Extiro AI Glowing Logo & Clean Interface
+        ctx.fillStyle = '#05080c';
+        ctx.fillRect(lx + 12, ly + 12, 476, 251);
+
+        // Glowing backdrop inside screen
+        let aiGlow = Math.min(1, (t - 3.3) * 3);
+        let grad = ctx.createRadialGradient(lx + 250, ly + 137, 10, lx + 250, ly + 137, 200 * aiGlow);
+        grad.addColorStop(0, 'rgba(0, 255, 204, 0.3)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(lx + 12, ly + 12, 476, 251);
+
+        // Logo Geometry
+        ctx.save();
+        ctx.translate(lx + 250, ly + 125);
+        ctx.scale(aiGlow, aiGlow);
+
+        // Outer ring
+        ctx.strokeStyle = '#00ffcc';
+        ctx.lineWidth = 4;
+        ctx.shadowColor = '#00ffcc';
+        ctx.shadowBlur = 20;
+        ctx.beginPath();
+        ctx.arc(0, 0, 55, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner polygon / AI core
+        ctx.fillStyle = '#00ffcc';
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            let angle = (i * Math.PI) / 3 - t;
+            let rx = Math.cos(angle) * 30;
+            let ry = Math.sin(angle) * 30;
+            if (i === 0) ctx.moveTo(rx, ry);
+            else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Text inside logo screen
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#0b0f19';
+        ctx.font = 'bold 14px "Noto Sans"';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText("EXTIRO", 0, 0);
+
+        ctx.restore();
+
+        // Subtext on screen
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px "Noto Sans"';
+        ctx.textAlign = 'center';
+        ctx.fillText("EXTIRO AI ACTIVATED", lx + 250, ly + 215);
+    }
+
+    ctx.restore(); // Restore screen clip
+    ctx.restore(); // Restore laptop
+
+    // --- Character Hands (Frustrated Developer banging / pulling hair) ---
+    ctx.save();
+    if (t < 3.3) {
+        // Left Hand
+        ctx.fillStyle = '#f1c27d';
+        ctx.beginPath();
+        ctx.arc(320 + Math.sin(t*30)*5, 480 + Math.cos(t*20)*5, 45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#c68642';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Right Hand (about to smash or holding head)
+        ctx.beginPath();
+        ctx.arc(960 - Math.sin(t*25)*5, 470 + Math.cos(t*25)*5, 45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    } else {
+        // Hands calming down / resting on desk
+        ctx.fillStyle = '#f1c27d';
+        ctx.beginPath();
+        ctx.arc(350, 520, 45, 0, Math.PI * 2);
+        ctx.arc(930, 520, 45, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // --- Magical Particle Burst on AI activation ---
+    if (t >= 3.3) {
+        let pProg = t - 3.3;
+        ctx.save();
+        ctx.translate(640, 297);
+        for (let i = 0; i < 16; i++) {
+            let angle = i * (Math.PI / 8);
+            let dist = pProg * 250 + (i * 10) % 50;
+            let px = Math.cos(angle) * dist;
+            let py = Math.sin(angle) * dist;
+            let pAlpha = Math.max(0, 1 - pProg * 1.5);
+            
+            ctx.fillStyle = `rgba(0, 255, 204, ${pAlpha})`;
+            ctx.beginPath();
+            ctx.arc(px, py, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+};
+
+</script>
+</body>
+</html>

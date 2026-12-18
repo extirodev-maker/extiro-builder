@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0b0f19;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+  #overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 70px;
+    box-sizing: border-box;
+  }
+  .caption {
+    font-size: 44px;
+    font-weight: 900;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 40px rgba(99,102,241,0.6);
+    line-height: 1.4;
+    max-width: 1100px;
+  }
+  .word {
+    display: inline-block;
+    opacity: 0.2;
+    transform: translateY(15px);
+    transition: none;
+  }
+  .word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #38bdf8;
+    text-shadow: 0 0 30px rgba(56,189,248,0.8), 0 4px 20px rgba(0,0,0,0.9);
+  }
+  #fade-layer {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1280" height="720"></canvas>
+<div id="overlay">
+  <div class="caption" id="caption-box"></div>
+</div>
+<div id="fade-layer"></div>
+
+<script>
+window.__duration = 5.0;
+window.__narration = "Toh der kis baat ki? Aaj hi Extiro AI ke sath apna sapno ka app banao aur superstar ban jao!";
+window.__words = [
+  {w: "Toh", s: 0.30, e: 0.55},
+  {w: "der", s: 0.55, e: 0.80},
+  {w: "kis", s: 0.80, e: 1.05},
+  {w: "baat", s: 1.05, e: 1.35},
+  {w: "ki?", s: 1.35, e: 1.65},
+  {w: "Aaj", s: 1.85, e: 2.15},
+  {w: "hi", s: 2.15, e: 2.35},
+  {w: "Extiro", s: 2.35, e: 2.80},
+  {w: "AI", s: 2.80, e: 3.10},
+  {w: "ke", s: 3.10, e: 3.25},
+  {w: "sath", s: 3.25, e: 3.50},
+  {w: "apna", s: 3.55, e: 3.85},
+  {w: "sapno", s: 3.85, e: 4.15},
+  {w: "ka", s: 4.15, e: 4.30},
+  {w: "app", s: 4.30, e: 4.60},
+  {w: "banao", s: 4.60, e: 4.95},
+  {w: "aur", s: 5.00, e: 5.20},
+  {w: "superstar", s: 5.20, e: 5.70},
+  {w: "ban", s: 5.70, e: 5.95},
+  {w: "jao!", s: 5.95, e: 6.30}
+];
+
+// Populate caption DOM
+const captionBox = document.getElementById('caption-box');
+window.__words.forEach((item, idx) => {
+  const span = document.createElement('span');
+  span.className = 'word';
+  span.id = 'w-' + idx;
+  span.innerText = item.w + ' ';
+  captionBox.appendChild(span);
+});
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+
+// Particle systems for confetti & fireworks
+const rng = XV.rng(42);
+const confetti = [];
+for(let i=0; i<120; i++) {
+  confetti.push({
+    x: rng() * 1280,
+    y: rng() * 720 - 720,
+    vx: (rng() - 0.5) * 4,
+    vy: rng() * 6 + 3,
+    size: rng() * 10 + 6,
+    color: ['#38bdf8', '#818cf8', '#f472b6', '#34d399', '#facc15'][Math.floor(rng()*5)],
+    rot: rng() * Math.PI * 2,
+    vrot: (rng() - 0.5) * 0.1,
+    shape: rng() > 0.5 ? 'rect' : 'circle'
+  });
+}
+
+const fireworks = [];
+for(let i=0; i<5; i++) {
+  const cx = 300 + rng() * 680;
+  const cy = 150 + rng() * 250;
+  const sparks = [];
+  for(let j=0; j<35; j++) {
+    const angle = rng() * Math.PI * 2;
+    const speed = rng() * 8 + 2;
+    sparks.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      color: ['#38bdf8', '#f472b6', '#facc15', '#ffffff'][Math.floor(rng()*4)],
+      life: rng() * 0.8 + 0.5
+    });
+  }
+  fireworks.push({ start: 1.5 + i * 0.8, sparks });
+}
+
+// GSAP master timeline for object properties
+const masterTl = gsap.timeline({ paused: true });
+
+// Hero character & phone animation props
+const hero = {
+  scale: 0,
+  y: 200,
+  phoneAngle: -0.5,
+  glow: 0,
+  starRot: 0
+};
+
+masterTl.to(hero, { scale: 1, y: 0, duration: 0.8, ease: 'back.out(1.7)' }, 0.2)
+        .to(hero, { phoneAngle: 0, glow: 1, duration: 0.6, ease: 'power2.out' }, 0.8)
+        .to(hero, { starRot: Math.PI * 2, duration: 5, ease: 'none' }, 0);
+
+window.__seek = function(t) {
+  masterTl.time(t);
+
+  // Fade in / out via XV.fade
+  const fadeLayer = document.getElementById('fade-layer');
+  fadeLayer.style.opacity = XV.fade(t, window.__duration);
+
+  // Update words active class
+  window.__words.forEach((item, idx) => {
+    const el = document.getElementById('w-' + idx);
+    if (t >= item.s && t <= item.e + 0.2) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  });
+
+  // Render Canvas graphics
+  ctx.clearRect(0, 0, 1280, 720);
+
+  // Background radial gradient
+  const bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+  bgGrad.addColorStop(0, '#1e1b4b');
+  bgGrad.addColorStop(1, '#030712');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Draw background glowing stars / sparkles
+  ctx.save();
+  ctx.translate(640, 360);
+  ctx.rotate(hero.starRot * 0.2);
+  for(let i=0; i<8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    const dist = 350 + Math.sin(t * 2 + i) * 30;
+    const sx = Math.cos(angle) * dist;
+    const sy = Math.sin(angle) * dist;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Draw Fireworks
+  if (t > 1.2) {
+    fireworks.forEach(fw => {
+      if (t >= fw.start && t < fw.start + 1.2) {
+        const ft = t - fw.start;
+        fw.sparks.forEach(s => {
+          const alpha = Math.max(0, 1 - ft / s.life);
+          const px = s.x + s.vx * ft * 40 - (s.vx * ft * ft * 5);
+          const py = s.y + s.vy * ft * 40 + (ft * ft * 40); // gravity
+          ctx.fillStyle = s.color;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1.0;
+      }
+    });
+  }
+
+  // Draw Confetti
+  confetti.forEach((c, idx) => {
+    const fallProgress = (t * 120 + idx * 25) % 850 - 100;
+    const sway = Math.sin(t * 3 + idx) * 30;
+    const cx = (c.x + sway) % 1280;
+    const cy = fallProgress;
+    
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(c.rot + t * c.vrot * 10);
+    ctx.fillStyle = c.color;
+    ctx.shadowColor = c.color;
+    ctx.shadowBlur = 8;
+    if (c.shape === 'rect') {
+      ctx.fillRect(-c.size/2, -c.size/4, c.size, c.size/2);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, c.size/2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  // Draw Hero Character & Phone mockup
+  ctx.save();
+  ctx.translate(640, 390 + hero.y);
+  ctx.scale(hero.scale, hero.scale);
+
+  // Character Body (Happy/Excited silhouette with gradients)
+  const bodyGrad = ctx.createLinearGradient(0, 100, 0, 250);
+  bodyGrad.addColorStop(0, '#6366f1');
+  bodyGrad.addColorStop(1, '#4338ca');
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(-90, 80, 180, 220, [90, 90, 20, 20]);
+  ctx.fill();
+
+  // Head
+  const headGrad = ctx.createRadialGradient(0, -20, 10, 0, -20, 70);
+  headGrad.addColorStop(0, '#fbcfe8');
+  headGrad.addColorStop(1, '#f472b6');
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.arc(0, -20, 65, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Happy Eyes (Arcs)
+  ctx.strokeStyle = '#831843';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(-22, -30, 10, Math.PI, 0, false);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(22, -30, 10, Math.PI, 0, false);
+  ctx.stroke();
+
+  // Big Smile
+  ctx.beginPath();
+  ctx.arc(0, -10, 18, 0, Math.PI, false);
+  ctx.fillStyle = '#831843';
+  ctx.fill();
+
+  // Excited Arms & Phone
+  ctx.save();
+  ctx.translate(0, 20);
+  ctx.rotate(hero.phoneAngle);
+
+  // Phone Glow
+  if (hero.glow > 0) {
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 35 * hero.glow;
+  }
+
+  // Phone Body
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.roundRect(-65, -120, 130, 240, 24);
+  ctx.fill();
+
+  // Phone Screen
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(-55, -110, 110, 220, 16);
+  ctx.fill();
+
+  // App UI inside phone
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('EXTIRO AI', 0, -70);
+
+  // UI Components inside phone (App preview)
+  ctx.fillStyle = '#6366f1';
+  ctx.beginPath();
+  ctx.roundRect(-40, -45, 80, 40, 8);
+  ctx.fill();
+
+  ctx.fillStyle = '#34d399';
+  ctx.beginPath();
+  ctx.roundRect(-40, 10, 80, 70, 8);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '12px sans-serif';
+  ctx.fillText('App Built!', 0, 45);
+
+  ctx.restore();
+  ctx.restore();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #05050a;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+}
+canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+}
+#overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+}
+.caption {
+    font-size: 42px;
+    font-weight: 700;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8), 0 0 30px rgba(0,242,254,0.6);
+    line-height: 1.4;
+    max-width: 1100px;
+}
+.word {
+    display: inline-block;
+    opacity: 0.15;
+    transform: translateY(15px);
+    transition: none;
+    margin: 0 6px;
+}
+.word.active {
+    opacity: 1;
+    transform: translateY(0);
+    color: #00f2fe;
+    text-shadow: 0 0 25px rgba(0,242,254,0.9), 0 0 10px rgba(79,172,254,0.8);
+}
+#fade {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000;
+    pointer-events: none;
+    opacity: 1;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="overlay">
+    <div class="caption" id="captionContainer"></div>
+</div>
+<div id="fade"></div>
+
+<script src="/xv.js"></script>
+<script>
+window.__narration = "Na syntax ki fikar, na bugs ka darr! Sirf bolo kya app chahiye, aur magic dekho.";
+window.__duration = 5.0;
+window.__words = [
+    {w: "Na", s: 0.30, e: 0.60},
+    {w: "syntax", s: 0.60, e: 1.05},
+    {w: "ki", s: 1.05, e: 1.25},
+    {w: "fikar,", s: 1.25, e: 1.70},
+    {w: "na", s: 1.90, e: 2.15},
+    {w: "bugs", s: 2.15, e: 2.50},
+    {w: "ka", s: 2.50, e: 2.70},
+    {w: "darr!", s: 2.70, e: 3.20},
+    {w: "Sirf", s: 3.40, e: 3.75},
+    {w: "bolo", s: 3.75, e: 4.10},
+    {w: "kya", s: 4.10, e: 4.30},
+    {w: "app", s: 4.30, e: 4.65},
+    {w: "chahiye,", s: 4.65, e: 5.10},
+    {w: "aur", s: 5.25, e: 5.50},
+    {w: "magic", s: 5.50, e: 5.90},
+    {w: "dekho.", s: 5.90, e: 6.50}
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+canvas.width = 1280;
+canvas.height = 720;
+
+const captionContainer = document.getElementById('captionContainer');
+window.__words.forEach(wd => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.innerText = wd.w;
+    captionContainer.appendChild(span);
+});
+const wordSpans = captionContainer.querySelectorAll('.word');
+
+// Pre-generate deterministic particles & code lines
+const codeLinesPool = [
+    "const app = createMagicApp();",
+    "app.addNeuralEngine();",
+    "import { UI, AI } from '@future/core';",
+    "function renderApp() {",
+    "  glowIntensity = 1.0;",
+    "  return <MagicScreen />;",
+    "}",
+    "optimizePerformance(true);",
+    "deployToCloud(app);"
+];
+
+function drawScene(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Background Gradient & Grid
+    let bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+    bgGrad.addColorStop(0, '#0a1128');
+    bgGrad.addColorStop(1, '#020205');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Subtle Grid lines
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.04)';
+    ctx.lineWidth = 1;
+    let gridSize = 40;
+    let gridOffset = (t * 20) % gridSize;
+    ctx.beginPath();
+    for (let x = gridOffset; x < 1280; x += gridSize) {
+        ctx.moveTo(x, 0); ctx.lineTo(x, 720);
+    }
+    for (let y = gridOffset; y < 720; y += gridSize) {
+        ctx.moveTo(0, y); ctx.lineTo(1280, y);
+    }
+    ctx.stroke();
+
+    // Phase 1: Syntax / Bugs fikar (t: 0 to 3.2) -> Floating erroneous code streams & glitchy red particles
+    if (t < 3.5) {
+        let alphaPhase1 = XV.clamp(XV.lerp(1, 0, (t - 2.8) / 0.7), 0, 1);
+        ctx.save();
+        ctx.globalAlpha = alphaPhase1;
+        
+        for (let i = 0; i < 15; i++) {
+            let seed = i * 133.7;
+            let xPos = (XV.rng(seed) * 1100 + 90 + Math.sin(t + seed) * 30);
+            let yPos = ((XV.rng(seed + 1) * 700 + t * 60) % 800) - 50;
+            let txt = codeLinesPool[Math.floor(XV.rng(seed + 2) * codeLinesPool.length)];
+            
+            ctx.font = '16px monospace';
+            if (i % 3 === 0 && t < 2.0) {
+                ctx.fillStyle = 'rgba(255, 75, 75, 0.35)'; // bug error color
+                txt = "Error: unexpected token syntax " + i;
+            } else {
+                ctx.fillStyle = 'rgba(0, 242, 254, 0.2)';
+            }
+            ctx.fillText(txt, xPos, yPos);
+        }
+
+        // Floating holographic warning icons or cross marks crossing out
+        if (t > 0.3 && t < 3.2) {
+            let crossAlpha = XV.clamp(Math.sin(t * 4) * 0.5 + 0.5, 0, 0.4);
+            ctx.strokeStyle = `rgba(255, 50, 50, ${crossAlpha})`;
+            ctx.lineWidth = 3;
+            // Draw a floating broken code box
+            ctx.strokeRect(200, 150, 300, 120);
+            ctx.beginPath();
+            ctx.moveTo(200, 150); ctx.lineTo(500, 270);
+            ctx.moveTo(500, 150); ctx.lineTo(200, 270);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    // Phase 2: Robotic hands / AI creation & magic app appearance (t: 3.0 to 6.5)
+    let appProgress = XV.prog(t, 3.2, 5.2);
+    let appEase = XV.E(appProgress, 'outBack');
+    
+    // Robot hands glowing energy streams from sides converging to center
+    if (t > 3.0 && t < 5.8) {
+        let handProgress = XV.prog(t, 3.0, 4.2);
+        let handEase = XV.E(handProgress, 'outCubic');
+        
+        let leftHandX = XV.lerp(-200, 380, handEase);
+        let rightHandX = XV.lerp(1480, 900, handEase);
+        let handY = 360 + Math.sin(t * 3) * 15;
+
+        // Left Robotic Hand / Laser emitter
+        ctx.save();
+        let handGlow = ctx.createRadialGradient(leftHandX, handY, 10, leftHandX, handY, 120);
+        handGlow.addColorStop(0, 'rgba(0, 242, 254, 0.8)');
+        handGlow.addColorStop(1, 'rgba(0, 242, 254, 0)');
+        ctx.fillStyle = handGlow;
+        ctx.beginPath(); ctx.arc(leftHandX, handY, 120, 0, Math.PI * 2); ctx.fill();
+
+        // Right Robotic Hand / Laser emitter
+        let handGlowR = ctx.createRadialGradient(rightHandX, handY, 10, rightHandX, handY, 120);
+        handGlowR.addColorStop(0, 'rgba(79, 172, 254, 0.8)');
+        handGlowR.addColorStop(1, 'rgba(79, 172, 254, 0)');
+        ctx.fillStyle = handGlowR;
+        ctx.beginPath(); ctx.arc(rightHandX, handY, 120, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Energy beam particles connecting center
+        ctx.strokeStyle = 'rgba(0, 242, 254, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(leftHandX, handY);
+        ctx.lineTo(640, 360);
+        ctx.lineTo(rightHandX, handY);
+        ctx.stroke();
+    }
+
+    // Magical Mobile App Screen appearing in center
+    if (appProgress > 0) {
+        ctx.save();
+        let scale = XV.lerp(0.2, 1, appEase);
+        let alpha = XV.clamp(appProgress * 2, 0, 1);
+        
+        ctx.translate(640, 360);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
+
+        // Outer Glow / Aura
+        let aura = ctx.createRadialGradient(0, 0, 100, 0, 0, 300);
+        aura.addColorStop(0, 'rgba(0, 242, 254, 0.3)');
+        aura.addColorStop(0.5, 'rgba(79, 172, 254, 0.1)');
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(0, 0, 300, 0, Math.PI * 2); ctx.fill();
+
+        // Phone body dimensions: 320 x 580, rounded corners
+        let phoneW = 320, phoneH = 580;
+        let rx = -phoneW / 2, ry = -phoneH / 2;
+
+        // Phone Shadow
+        ctx.shadowColor = 'rgba(0, 242, 254, 0.5)';
+        ctx.shadowBlur = 40;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 15;
+
+        // Phone Frame (Metallic / Gradient border)
+        let phoneGrad = ctx.createLinearGradient(rx, ry, rx + phoneW, ry + phoneH);
+        phoneGrad.addColorStop(0, '#2c3e50');
+        phoneGrad.addColorStop(0.5, '#1a2530');
+        phoneGrad.addColorStop(1, '#0f171e');
+        
+        ctx.fillStyle = phoneGrad;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, phoneW, phoneH, 36);
+        ctx.fill();
+
+        // Phone Inner Screen Background
+        ctx.shadowBlur = 0; // reset shadow for inner content
+        ctx.clip(); // clip to phone screen for clean UI
+        
+        let screenGrad = ctx.createLinearGradient(rx, ry, rx, ry + phoneH);
+        screenGrad.addColorStop(0, '#0f0c29');
+        screenGrad.addColorStop(0.5, '#302b63');
+        screenGrad.addColorStop(1, '#24243e');
+        ctx.fillStyle = screenGrad;
+        ctx.fillRect(rx + 10, ry + 10, phoneW - 20, phoneH - 20);
+
+        // App UI Elements inside Phone
+        // Header
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.roundRect(rx + 25, ry + 30, phoneW - 50, 50, 12);
+        ctx.fill();
+
+        ctx.fillStyle = '#00f2fe';
+        ctx.font = 'bold 18px "Noto Sans"';
+        ctx.fillText("✨ AI Magic App", rx + 45, ry + 62);
+
+        // UI Card 1 (Hero widget)
+        let cardGrad = ctx.createLinearGradient(rx + 25, ry + 100, rx + 25 + (phoneW - 50), ry + 220);
+        cardGrad.addColorStop(0, '#00f2fe');
+        cardGrad.addColorStop(1, '#4facfe');
+        ctx.fillStyle = cardGrad;
+        ctx.beginPath();
+        ctx.roundRect(rx + 25, ry + 100, phoneW - 50, 130, 16);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 20px "Noto Sans"';
+        ctx.fillText("Instant Generation", rx + 45, ry + 140);
+        ctx.font = '13px "Noto Sans"';
+        ctx.fillText("Your app is ready in seconds!", rx + 45, ry + 165);
+
+        // Animated pulse circle inside card
+        let pulseR = 15 + Math.sin(t * 8) * 5;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.beginPath(); ctx.arc(rx + phoneW - 65, ry + 155, pulseR + 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(rx + phoneW - 65, ry + 155, 12, 0, Math.PI * 2); ctx.fill();
+
+        // UI List Items
+        for (let i = 0; i < 3; i++) {
+            let itemY = ry + 250 + i * 85;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+            ctx.roundRect(rx + 25, itemY, phoneW - 50, 70, 12);
+            ctx.fill();
+
+            // Icon circle
+            ctx.fillStyle = i === 0 ? '#00f2fe' : (i === 1 ? '#4facfe' : '#00c6ff');
+            ctx.beginPath(); ctx.arc(rx + 60, itemY + 35, 20, 0, Math.PI * 2); ctx.fill();
+
+            // Text lines simulation
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(rx + 95, itemY + 22, 120, 10);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.fillRect(rx + 95, itemY + 40, 80, 8);
+        }
+
+        // Phone Notch / Dynamic Island
+        ctx.restore();
+        ctx.save();
+        ctx.translate(640, 360);
+        ctx.scale(scale, scale);
+        ctx.fillStyle = '#05050a';
+        ctx.beginPath();
+        ctx.roundRect(-45, -phoneH / 2 + 15, 90, 25, 12);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Sparkle / Magic particles bursting around screen
+    if (t > 4.0 && t < 6.5) {
+        let burstP = XV.prog(t, 4.0, 6.0);
+        ctx.save();
+        for (let i = 0; i < 20; i++) {
+            let pSeed = i * 45.6;
+            let angle = XV.rng(pSeed) * Math.PI * 2;
+            let dist = XV.lerp(10, 350, XV.E(burstP, 'outQuad')) * (0.5 + XV.rng(pSeed + 1) * 0.5);
+            let px = 640 + Math.cos(angle) * dist;
+            let py = 360 + Math.sin(angle) * dist;
+            let pSize = XV.rng(pSeed + 2) * 5 + 2;
+            
+            ctx.fillStyle = i % 2 === 0 ? '#00f2fe' : '#4facfe';
+            ctx.globalAlpha = XV.clamp(1 - burstP, 0, 1);
+            ctx.beginPath();
+            ctx.arc(px, py, pSize, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    // Vignette and lighting overlay
+    let vig = ctx.createRadialGradient(640, 360, 400, 640, 360, 750);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(2,2,5,0.7)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Fade overlay & caption sync
+    document.getElementById('fade').style.opacity = XV.fade(t, window.__duration);
+
+    wordSpans.forEach((span, idx) => {
+        const wd = window.__words[idx];
+        if (t >= wd.s && t <= wd.e + 0.1) {
+            span.classList.add('active');
+        } else {
+            span.classList.remove('active');
+        }
+    });
+}
+
+window.__seek = function(t) {
+    drawScene(t);
+};
+</script>
+</body>
+</html>
