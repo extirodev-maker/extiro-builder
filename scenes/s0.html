@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+  
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #030712;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  }
+
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+
+  #ui-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 60px;
+    box-sizing: border-box;
+  }
+
+  .caption-box {
+    background: rgba(3, 7, 18, 0.75);
+    border: 1px solid rgba(0, 243, 255, 0.3);
+    padding: 12px 36px;
+    border-radius: 8px;
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.15), inset 0 0 15px rgba(0, 243, 255, 0.1);
+    backdrop-filter: blur(8px);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .word {
+    font-size: 32px;
+    font-weight: 700;
+    color: #ffffff;
+    opacity: 0.2;
+    transform: translateY(10px);
+    transition: none;
+  }
+
+  .word.active {
+    opacity: 1;
+    color: #00f3ff;
+    text-shadow: 0 0 12px rgba(0, 243, 255, 0.8), 0 0 25px rgba(0, 243, 255, 0.4);
+    transform: translateY(0px);
+  }
+
+  #fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #030712;
+    pointer-events: none;
+    opacity: 1;
+    z-index: 100;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<canvas id="stage" width="1280" height="720"></canvas>
+<div id="ui-layer">
+  <div class="caption-box" id="caption-box"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script>
+  window.__narration = "Extiro AI aapke mobile me ek ultimate coding aur development ecosystem banata hai.";
+  window.__duration = 5.0;
+  window.__words = [
+    {w: "Extiro", s: 0.3, e: 0.8},
+    {w: "AI", s: 0.9, e: 1.2},
+    {w: "aapke", s: 1.3, e: 1.6},
+    {w: "mobile", s: 1.7, e: 2.1},
+    {w: "me", s: 2.2, e: 2.4},
+    {w: "ultimate", s: 2.5, e: 3.0},
+    {w: "coding", s: 3.1, e: 3.5},
+    {w: "ecosystem", s: 3.6, e: 4.2},
+    {w: "banata", s: 4.3, e: 4.6},
+    {w: "hai.", s: 4.7, e: 5.0}
+  ];
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const captionBox = document.getElementById('caption-box');
+  const fadeOverlay = document.getElementById('fade-overlay');
+
+  // Populate caption box elements
+  window.__words.forEach(wordObj => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.innerText = wordObj.w;
+    captionBox.appendChild(span);
+  });
+  const wordSpans = captionBox.querySelectorAll('.word');
+
+  // Procedural RNG for deterministic graphics
+  const rng = new XV.Rng(42);
+  
+  // Generate futuristic grid & binary streams data
+  const gridLines = [];
+  for(let i = -10; i <= 10; i++) {
+    gridLines.push({ x1: i * 80, y1: 0, x2: i * 200, y2: 720 });
+  }
+
+  const binaryStreams = [];
+  for(let i = 0; i < 35; i++) {
+    binaryStreams.push({
+      x: rng.next() * 1280,
+      y: (rng.next() - 0.5) * 1000,
+      speed: 150 + rng.next() * 300,
+      chars: Array.from({length: 12}, () => rng.next() > 0.5 ? '1' : '0').join(''),
+      opacity: 0.2 + rng.next() * 0.6
+    });
+  }
+
+  // Particles for ambient glow
+  const particles = [];
+  for(let i = 0; i < 60; i++) {
+    particles.push({
+      x: rng.next() * 1280,
+      y: rng.next() * 720,
+      size: 1 + rng.next() * 3,
+      baseAlpha: 0.2 + rng.next() * 0.5
+    });
+  }
+
+  // GSAP Animation Timeline setup
+  const tl = gsap.timeline({ paused: true });
+
+  // Scene animations mapped over t (0 to 5s)
+  // We use dummy tweens to sync properties with GSAP timeline
+  const animProps = {
+    gridExpand: 0,
+    logoScale: 0,
+    logoRotation: 0,
+    phonePulse: 0,
+    glowIntensity: 0
+  };
+
+  tl.to(animProps, { gridExpand: 1, duration: 5, ease: "power2.out" }, 0);
+  tl.to(animProps, { logoScale: 1, duration: 3.5, ease: "back.out(1.7)" }, 1.0);
+  tl.to(animProps, { logoRotation: Math.PI * 2, duration: 4, ease: "none" }, 1.0);
+  tl.to(animProps, { phonePulse: 1, duration: 5, ease: "none" }, 0);
+  tl.to(animProps, { glowIntensity: 1, duration: 2, ease: "power2.inOut" }, 0);
+
+  window.__seek = function(t) {
+    // Clamp t
+    t = XV.clamp(t, 0, window.__duration);
+    tl.time(t);
+
+    // Fade overlay calculation
+    const fadeVal = XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = 1 - fadeVal;
+
+    // Clear canvas with deep futuristic tone
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // 1. Draw Ambient Particles
+    ctx.save();
+    for(let p of particles) {
+      ctx.fillStyle = `rgba(0, 243, 255, ${p.baseAlpha * (0.5 + 0.5 * Math.sin(t * 3 + p.x))})`;
+      ctx.beginPath();
+      ctx.arc(p.x, (p.y + t * 20) % 720, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Cyberpunk Perspective Grid (Floor/Space Grid)
+    ctx.save();
+    ctx.translate(640, 360);
+    const horizonY = -50;
+    const expandFactor = animProps.gridExpand;
+    
+    // Grid glow background
+    const grad = ctx.createRadialGradient(0, horizonY, 10, 0, horizonY, 600);
+    grad.addColorStop(0, 'rgba(0, 243, 255, 0.15)');
+    grad.addColorStop(1, 'rgba(3, 7, 18, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-640, -360, 1280, 720);
+
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.25)';
+    ctx.lineWidth = 1.5;
+
+    // Perspective vertical-like radiating lines
+    for (let i = -8; i <= 8; i++) {
+      let xStart = i * 60 * expandFactor;
+      let xEnd = i * 180 * expandFactor;
+      ctx.beginPath();
+      ctx.moveTo(xStart, horizonY);
+      ctx.lineTo(xEnd, 360);
+      ctx.stroke();
+    }
+
+    // Horizontal receding grid lines
+    for (let i = 0; i < 15; i++) {
+      let yPos = horizonY + Math.pow(i / 14, 2) * (360 - horizonY) * expandFactor;
+      if (yPos > 360) continue;
+      ctx.strokeStyle = `rgba(112, 0, 255, ${0.1 + (i / 15) * 0.4})`;
+      ctx.beginPath();
+      ctx.moveTo(-640, yPos);
+      ctx.lineTo(640, yPos);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Binary Code Streams
+    ctx.save();
+    ctx.font = '14px monospace';
+    for (let stream of binaryStreams) {
+      let currentY = (stream.y + t * stream.speed) % 800 - 100;
+      ctx.fillStyle = `rgba(0, 255, 128, ${stream.opacity * 0.6})`;
+      for(let i = 0; i < stream.chars.length; i++) {
+        let charY = currentY + i * 16;
+        if(charY > 0 && charY < 720) {
+          // Highlight leading character
+          if(i === stream.chars.length - 1) {
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#00ff80';
+            ctx.shadowBlur = 10;
+          } else {
+            ctx.fillStyle = `rgba(0, 255, 128, ${stream.opacity})`;
+            ctx.shadowBlur = 0;
+          }
+          ctx.fillText(stream.chars[i], stream.x, charY);
+        }
+      }
+    }
+    ctx.restore();
+
+    // 4. Mobile Device Wireframe / Ecosystem Core Frame
+    ctx.save();
+    ctx.translate(640, 360);
+    
+    // Pulsing mobile frame
+    let phoneWidth = 240;
+    let phoneHeight = 460;
+    let pulse = Math.sin(animProps.phonePulse * Math.PI * 4) * 5;
+    
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.4)';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 20 * animProps.glowIntensity;
+    
+    // Rounded rect for mobile
+    ctx.beginPath();
+    let rx = 24;
+    let rw = phoneWidth + pulse;
+    let rh = phoneHeight + pulse;
+    ctx.roundRect(-rw/2, -rh/2, rw, rh, rx);
+    ctx.stroke();
+
+    // Inner screen grid / circuit lines inside mobile frame
+    ctx.strokeStyle = 'rgba(112, 0, 255, 0.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-rw/2 + 15, -rh/2 + 25, rw - 30, rh - 50);
+
+    // 5. Rotating Holographic Extiro Logo & Code Symbols inside Mobile
+    const scale = animProps.logoScale;
+    const rot = animProps.logoRotation;
+
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.rotate(rot * 0.3);
+
+    // Outer Hexagon
+    ctx.strokeStyle = '#00f3ff';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      let angle = (i * Math.PI / 3);
+      let hx = Math.cos(angle) * 80;
+      let hy = Math.sin(angle) * 80;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Inner Diamond / Code brackets motif { }
+    ctx.rotate(-rot * 0.6);
+    ctx.strokeStyle = '#7000ff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#7000ff';
+    ctx.beginPath();
+    ctx.moveTo(-35, -35);
+    ctx.lineTo(-50, 0);
+    ctx.lineTo(-35, 35);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(35, -35);
+    ctx.lineTo(50, 0);
+    ctx.lineTo(35, 35);
+    ctx.stroke();
+
+    // Core Glowing Node
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 25;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+
+    // 6. Sync Subtitles / Captions Highlighting based on word timestamps
+    wordSpans.forEach((span, index) => {
+      const wordObj = window.__words[index];
+      if (t >= wordObj.s && t <= wordObj.e + 0.15) {
+        span.classList.add('active');
+      } else {
+        span.classList.remove('active');
+      }
+    });
+  };
+</script>
+</body>
+</html>

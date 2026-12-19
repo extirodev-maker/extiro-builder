@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Poppins:wght@400;700;900&display=swap');
+body{
+  margin:0;
+  width:1280px;
+  height:720px;
+  overflow:hidden;
+  background:#050714;
+  font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif;
+}
+#canvas{
+  width:1280px;
+  height:720px;
+  display:block;
+}
+#overlay{
+  position:absolute;
+  top:0;left:0;width:1280px;height:720px;
+  pointer-events:none;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  align-items:center;
+  padding-bottom:60px;
+  box-sizing:border-box;
+}
+.caption-box{
+  background: rgba(10, 14, 39, 0.75);
+  border: 1px solid rgba(0, 242, 254, 0.4);
+  box-shadow: 0 0 30px rgba(0, 242, 254, 0.2), inset 0 0 15px rgba(0, 242, 254, 0.1);
+  padding: 16px 36px;
+  border-radius: 50px;
+  display:flex;
+  gap:12px;
+  backdrop-filter: blur(10px);
+  opacity:0;
+  transform: translateY(20px);
+}
+.word{
+  font-size:32px;
+  font-weight:700;
+  color:#ffffff;
+  display:inline-block;
+  text-shadow: 0 0 10px rgba(0, 242, 254, 0.6);
+}
+.word.highlight{
+  color:#00f2fe;
+  text-shadow: 0 0 20px #00f2fe, 0 0 40px #4facfe;
+}
+#fade{
+  position:absolute;
+  top:0;left:0;width:1280px;height:720px;
+  background:#000;
+  pointer-events:none;
+  opacity:1;
+  z-index:100;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720"></canvas>
+<div id="overlay">
+  <div class="caption-box" id="captionBox">
+    <span class="word" id="w1">APK</span>
+    <span class="word" id="w2">pal</span>
+    <span class="word" id="w3">bhar</span>
+    <span class="word" id="w4">me!</span>
+  </div>
+</div>
+<div id="fade"></div>
+
+<script>
+window.__duration = 5.0;
+window.__narration = "2D aur 3D advanced animations ke sath, Extiro AI aapke har creative idea ko ek real working APK me convert kar deta hai ekdam pal bhar me.";
+window.__words = [
+  {w: "2D", s: 0.3, e: 0.6},
+  {w: "aur", s: 0.6, e: 0.8},
+  {w: "3D", s: 0.8, e: 1.2},
+  {w: "animations", s: 1.2, e: 1.8},
+  {w: "Extiro", s: 2.2, e: 2.6},
+  {w: "AI", s: 2.6, e: 2.9},
+  {w: "APK", s: 3.6, e: 4.0},
+  {w: "pal", s: 4.3, e: 4.6},
+  {w: "bhar", s: 4.6, e: 4.9}
+];
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const fadeDiv = document.getElementById('fade');
+const captionBox = document.getElementById('captionBox');
+
+// Particle system setup
+const numParticles = 120;
+const particles = [];
+for(let i=0; i<numParticles; i++){
+  let angle = XV.rng(i*13.4) * Math.PI * 2;
+  let speed = 50 + XV.rng(i*45.2) * 250;
+  particles.push({
+    x: 640,
+    y: 360,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    size: 2 + XV.rng(i*7.1) * 4,
+    color: i % 3 === 0 ? '#00f2fe' : (i % 3 === 1 ? '#4facfe' : '#9333ea'),
+    alpha: 0
+  });
+}
+
+// Laser Grid lines
+const gridLines = [];
+for(let i=0; i<15; i++){
+  gridLines.push({
+    y: 360 + (i - 7) * 35,
+    offset: XV.rng(i*99) * 100
+  });
+}
+
+// GSAP Timeline for 2D Canvas & UI elements
+const tl = gsap.timeline({paused: true});
+
+// Phase 1: Energy buildup & Burst (0 - 1.5s)
+tl.to({}, {duration: 0.3}) // start delay
+.fromTo(particles, {
+  x: 640, y: 360, alpha: 1
+}, {
+  duration: 1.5,
+  x: (i) => 640 + particles[i].vx * 0.8,
+  y: (i) => 360 + particles[i].vy * 0.8,
+  alpha: 0,
+  ease: "power2.out"
+}, 0.3)
+
+// Phase 2: Extiro AI Typography & UI Morph (1.5 - 3.5s)
+.fromTo("#captionBox", {opacity: 0, y: 30}, {opacity: 1, y: 0, duration: 0.4}, 3.5)
+.to("#w1", {color: "#00f2fe", textShadow: "0 0 25px #00f2fe", duration: 0.2}, 3.6)
+.to("#w4", {color: "#00f2fe", textShadow: "0 0 25px #00f2fe", duration: 0.2}, 4.3);
+
+window.__seek = function(t) {
+  tl.time(t);
+  ctx.clearRect(0, 0, 1280, 720);
+
+  // Background Gradient
+  let bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 700);
+  bgGrad.addColorStop(0, '#0f1738');
+  bgGrad.addColorStop(1, '#03050c');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Laser Grid Perspective Floor
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0, 242, 254, 0.15)';
+  ctx.lineWidth = 1.5;
+  gridLines.forEach(line => {
+    let currentY = line.y + Math.sin(t * 2 + line.offset) * 10;
+    ctx.beginPath();
+    ctx.moveTo(0, currentY + 150);
+    ctx.lineTo(1280, currentY + 150);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  // Draw Glowing Energy Particles
+  let progress = XV.prog(t, 0.3, 1.8);
+  if(progress > 0 && progress < 1) {
+    particles.forEach((p, i) => {
+      let px = 640 + p.vx * progress * 1.2;
+      let py = 360 + p.vy * progress * 1.2;
+      let pAlpha = Math.sin(progress * Math.PI) * (1 - progress * 0.5);
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pAlpha);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 15;
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * (1.5 - progress * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  // Central Energy Core Flash
+  if(t >= 0.2 && t <= 1.5) {
+    let coreAlpha = Math.sin(XV.prog(t, 0.2, 1.5) * Math.PI);
+    ctx.save();
+    let coreGrad = ctx.createRadialGradient(640, 360, 0, 640, 360, 250);
+    coreGrad.addColorStop(0, `rgba(0, 242, 254, ${coreAlpha * 0.8})`);
+    coreGrad.addColorStop(0.5, `rgba(79, 172, 254, ${coreAlpha * 0.3})`);
+    coreGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = coreGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+    ctx.restore();
+  }
+
+  // Floating Futuristic Ring / Portal
+  let ringScale = XV.tw(t, 1.0, 3.5, 0.2, 1.2, XV.E.outCubic);
+  let ringAlpha = XV.prog(t, 1.0, 3.5);
+  if(t >= 1.0 && t <= 5.0) {
+    ctx.save();
+    ctx.translate(640, 360);
+    ctx.scale(ringScale, ringScale * 0.4);
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.6)';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(0, 0, 300, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Dynamic Typography: EXTIRO AI Formation
+  let textAlpha = XV.prog(t, 1.8, 2.8);
+  if(t >= 1.8) {
+    ctx.save();
+    ctx.font = '900 78px Poppins, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Glow Effect
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 35 * Math.min(1, textAlpha);
+
+    let textY = 320 + Math.sin(t * 3) * 5;
+
+    // Gradient Fill for Text
+    let textGrad = ctx.createLinearGradient(440, textY - 40, 840, textY + 40);
+    textGrad.addColorStop(0, '#ffffff');
+    textGrad.addColorStop(0.5, '#00f2fe');
+    textGrad.addColorStop(1, '#4facfe');
+
+    ctx.fillStyle = textGrad;
+    ctx.globalAlpha = Math.min(1, textAlpha * 1.5);
+    ctx.fillText("EXTIRO AI", 640, textY);
+
+    // Subtitle / APK Badge
+    if(t >= 3.2) {
+      let subAlpha = XV.prog(t, 3.2, 3.8);
+      ctx.font = '700 24px Poppins, sans-serif';
+      ctx.fillStyle = '#9333ea';
+      ctx.shadowColor = '#9333ea';
+      ctx.shadowBlur = 20;
+      ctx.globalAlpha = subAlpha;
+      ctx.fillText("⚡ NEXT-GEN APK GENERATOR", 640, textY + 70);
+    }
+    ctx.restore();
+  }
+
+  // Floating UI holographic widgets around
+  if(t >= 2.2 && t <= 5.0) {
+    let uiAlpha = XV.prog(t, 2.2, 2.8);
+    ctx.save();
+    ctx.globalAlpha = uiAlpha * 0.7;
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.4)';
+    ctx.lineWidth = 2;
+
+    // Left tech bracket
+    ctx.beginPath();
+    ctx.moveTo(250, 220);
+    ctx.lineTo(200, 220);
+    ctx.lineTo(200, 320);
+    ctx.lineTo(250, 320);
+    ctx.stroke();
+
+    // Right tech bracket
+    ctx.beginPath();
+    ctx.moveTo(1030, 220);
+    ctx.lineTo(1080, 220);
+    ctx.lineTo(1080, 320);
+    ctx.lineTo(1030, 320);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Fade Overlay (In/Out)
+  let fadeVal = 1 - XV.fade(t, 5.0);
+  fadeDiv.style.opacity = fadeVal;
+};
+</script>
+</body>
+</html>

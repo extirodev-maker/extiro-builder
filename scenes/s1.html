@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #05050a;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+  }
+  #overlay-container {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .caption {
+    position: absolute;
+    bottom: 60px;
+    width: 1280px;
+    text-align: center;
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.8);
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  .caption span {
+    display: inline-block;
+    padding: 0 6px;
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000;
+    opacity: 1;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720"></canvas>
+<div id="overlay-container">
+  <div id="caption" class="caption"></div>
+</div>
+<div id="fade-overlay"></div>
+
+<script>
+  window.__narration = "Bina kisi complex setup ya coding knowledge ke, bas apni voice ya text se koi bhi mobile app ya 3D game taiyar kariye.";
+  window.__duration = 7.0;
+  window.__words = [
+    {w: "Bina", s: 0.3, e: 0.6},
+    {w: "kisi", s: 0.6, e: 0.9},
+    {w: "complex", s: 0.9, e: 1.4},
+    {w: "setup", s: 1.4, e: 1.8},
+    {w: "ya", s: 1.8, e: 2.0},
+    {w: "coding", s: 2.0, e: 2.4},
+    {w: "knowledge", s: 2.4, e: 2.9},
+    {w: "ke,", s: 2.9, e: 3.1},
+    {w: "bas", s: 3.2, e: 3.5},
+    {w: "apni", s: 3.5, e: 3.8},
+    {w: "voice", s: 3.8, e: 4.2},
+    {w: "ya", s: 4.2, e: 4.4},
+    {w: "text", s: 4.4, e: 4.8},
+    {w: "se", s: 4.8, e: 5.0},
+    {w: "koi", s: 5.1, e: 5.3},
+    {w: "bhi", s: 5.3, e: 5.5},
+    {w: "mobile", s: 5.5, e: 5.9},
+    {w: "app", s: 5.9, e: 6.2},
+    {w: "ya", s: 6.2, e: 6.4},
+    {w: "3D", s: 6.4, e: 6.7},
+    {w: "game", s: 6.7, e: 7.0}
+  ];
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const fadeOverlay = document.getElementById('fade-overlay');
+  const captionEl = document.getElementById('caption');
+
+  // Generate particles deterministically using XV.rng
+  const particles = [];
+  for (let i = 0; i < 60; i++) {
+    particles.push({
+      x: XV.rng(i * 13) * 1280,
+      y: XV.rng(i * 17) * 720,
+      size: XV.rng(i * 19) * 3 + 1,
+      speed: XV.rng(i * 23) * 0.5 + 0.2,
+      alpha: XV.rng(i * 29) * 0.7 + 0.3,
+      angle: XV.rng(i * 31) * Math.PI * 2
+    });
+  }
+
+  // Floating UI Cards
+  const cards = [
+    { x: 260, y: 200, w: 220, h: 130, title: "Mobile App UI", color: "#4f46e5", delay: 0 },
+    { x: 800, y: 180, w: 240, h: 140, title: "3D Game Engine", color: "#06b6d4", delay: 0.2 },
+    { x: 220, y: 440, w: 200, h: 120, title: "Voice Command", color: "#ec4899", delay: 0.4 },
+    { x: 840, y: 460, w: 210, h: 130, title: "Instant Build", color: "#10b981", delay: 0.6 }
+  ];
+
+  function renderScene(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Background Gradient
+    let bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Grid Lines (Futuristic Tech Vibe)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 1;
+    let gridOffset = (t * 20) % 40;
+    for (let x = 0; x <= 1280; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 720);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= 720; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + gridOffset);
+      ctx.lineTo(1280, y + gridOffset);
+      ctx.stroke();
+    }
+
+    // Particles
+    particles.forEach((p, idx) => {
+      let py = (p.y - t * p.0 * 40 + idx) % 720;
+      if (py < 0) py += 720;
+      let px = p.x + Math.sin(t + p.angle) * 20;
+      
+      ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha * 0.6})`;
+      ctx.beginPath();
+      ctx.arc(px, py, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Central Futuristic Smartphone / Hologram Device
+    let phoneAnim = XV.prog(t, 0, 1.5);
+    let phoneScale = XV.E.outBack(phoneAnim);
+    let floatY = Math.sin(t * 2) * 10;
+
+    ctx.save();
+    ctx.translate(640, 360 + floatY);
+    ctx.scale(phoneScale, phoneScale);
+
+    // Phone Shadow
+    ctx.shadowColor = 'rgba(99, 102, 241, 0.4)';
+    ctx.shadowBlur = 40;
+
+    // Phone Body Outer
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    roundRect(ctx, -110, -210, 220, 420, 32, true, true);
+
+    // Phone Screen Inner
+    ctx.shadowBlur = 0;
+    let screenGrad = ctx.createLinearGradient(-100, -200, 100, 200);
+    screenGrad.addColorStop(0, '#090d16');
+    screenGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = screenGrad;
+    roundRect(ctx, -100, -200, 200, 400, 24, true, false);
+
+    // UI elements inside phone screen
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 16px "Noto Sans"';
+    ctx.textAlign = 'center';
+    ctx.fillText("AI GENERATOR", 0, -140);
+
+    // Voice waveform simulation inside phone
+    ctx.strokeStyle = '#ec4899';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = -70; x <= 70; x += 5) {
+      let waveY = Math.sin(x * 0.1 + t * 6) * (15 + Math.sin(t * 3) * 10);
+      if (x === -70) ctx.moveTo(x, -80 + waveY);
+      else ctx.lineTo(x, -80 + waveY);
+    }
+    ctx.stroke();
+
+    // App UI simulated buttons
+    ctx.fillStyle = '#4f46e5';
+    roundRect(ctx, -70, -20, 140, 36, 18, true, false);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '13px "Noto Sans"';
+    ctx.fillText("Generate App", 0, 3);
+
+    ctx.fillStyle = '#06b6d4';
+    roundRect(ctx, -70, 30, 140, 36, 18, true, false);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText("Create 3D Game", 0, 53);
+
+    // Glowing Ring around phone
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 240 + Math.sin(t * 3) * 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Floating UI Cards around the center
+    cards.forEach((c, i) => {
+      let cardProg = XV.prog(t, 0.5 + c.delay, 2.0 + c.delay);
+      let cScale = XV.E.outBack(cardProg);
+      let cAlpha = XV.clamp(cardProg * 2, 0, 1);
+      let cFloat = Math.sin(t * 2 + i) * 8;
+
+      if (cScale > 0) {
+        ctx.save();
+        ctx.translate(c.x, c.y + cFloat);
+        ctx.scale(cScale, cScale);
+        ctx.globalAlpha = cAlpha;
+
+        // Card Background
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = c.color;
+        ctx.shadowBlur = 15;
+        roundRect(ctx, -c.w/2, -c.h/2, c.w, c.h, 16, true, true);
+
+        // Card Content
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = c.color;
+        roundRect(ctx, -c.w/2 + 15, -c.h/2 + 15, 36, 36, 8, true, false);
+
+        // Icon representation inside card
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-c.w/2 + 33, -c.h/2 + 33, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px "Noto Sans"';
+        ctx.textAlign = 'left';
+        ctx.fillText(c.title, -c.w/2 + 65, -c.h/2 + 30);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '12px "Noto Sans"';
+        ctx.fillText("Ready to deploy...", -c.w/2 + 65, -c.h/2 + 50);
+
+        // Mini progress/bar
+        ctx.fillStyle = '#334155';
+        roundRect(ctx, -c.w/2 + 15, c.h/2 - 25, c.w - 30, 6, 3, true, false);
+        ctx.fillStyle = c.color;
+        roundRect(ctx, -c.w/2 + 15, c.h/2 - 25, (c.w - 30) * (0.6 + Math.sin(t + i)*0.3), 6, 3, true, false);
+
+        ctx.restore();
+      }
+    });
+
+    // Vignette
+    let vig = ctx.createRadialGradient(640, 360, 400, 640, 360, 750);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.7)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, 1280, 720);
+  }
+
+  function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    ctx.lineTo(x + radius, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+    if (fill) ctx.fill();
+    if (stroke) ctx.stroke();
+  }
+
+  // Captions animation based on words
+  function updateCaptions(t) {
+    let currentWords = XV.words(window.__narration, t);
+    if (currentWords.length > 0) {
+      let textHTML = currentWords.map(cw => `<span>${cw.w}</span>`).join(' ');
+      if (captionEl.innerHTML !== textHTML) {
+        captionEl.innerHTML = textHTML;
+        gsap.fromTo(captionEl, {opacity: 0, y: 20}, {opacity: 1, y: 0, duration: 0.3, ease: 'power2.out'});
+      }
+    } else {
+      captionEl.innerHTML = '';
+      captionEl.style.opacity = 0;
+    }
+  }
+
+  window.__seek = function(t) {
+    renderScene(t);
+    updateCaptions(t);
+    
+    // Fade in / out using XV.fade
+    let fadeVal = 1 - XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = fadeVal;
+  };
+</script>
+</body>
+</html>
