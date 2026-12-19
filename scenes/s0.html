@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #0b0f19;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+}
+#scene {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #1a233a 0%, #080c14 100%);
+}
+canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+}
+.caption-container {
+    position: absolute;
+    bottom: 50px;
+    width: 100%;
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+}
+.word {
+    display: inline-block;
+    font-size: 42px;
+    font-weight: 900;
+    color: #ffffff;
+    margin: 0 6px;
+    opacity: 0;
+    transform: translateY(20px) scale(0.9);
+    text-shadow: 0 0 20px rgba(0, 242, 254, 0.6), 0 4px 10px rgba(0,0,0,0.8);
+}
+#fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #0b0f19;
+    pointer-events: none;
+    z-index: 100;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="scene">
+    <canvas id="cvs" width="1280" height="720"></canvas>
+    <div class="caption-container" id="captions"></div>
+    <div id="fade-overlay"></div>
+</div>
+
+<script>
+const narrationText = "Milie Extiro AI se, jo aapke har khayal ko bina kisi mehnat ke seedhe ek shandar app me badal deta hai!";
+const D = 6.0; // scene duration
+window.__duration = D;
+window.__narration = narrationText;
+window.__words = XV.words(narrationText, 0.3);
+
+// Setup Captions HTML
+const capContainer = document.getElementById('captions');
+window.__words.forEach((item, idx) => {
+    const span = document.createElement('span');
+    span.className = 'word';
+    span.id = 'w-' + idx;
+    span.innerText = item.w;
+    capContainer.appendChild(span);
+});
+
+// Canvas & 2D Context setup
+const canvas = document.getElementById('cvs');
+const ctx = canvas.getContext('2d');
+
+// GSAP Timeline setup
+const tl = gsap.timeline({ paused: true });
+
+// Robot & Animation state objects
+let robot = {
+    x: 640,
+    y: 320,
+    scale: 1,
+    floatY: 0,
+    armAngle: 0,
+    wandGlow: 0,
+    eyeGlow: 1
+};
+
+// Particles (code bits & magic sparks)
+const rng = new XV.rng(42);
+const particles = [];
+for(let i=0; i<60; i++) {
+    particles.push({
+        x: rng.float(100, 1180),
+        y: rng.float(100, 620),
+        vx: rng.float(-1, 1),
+        vy: rng.float(-1, 1),
+        size: rng.float(4, 12),
+        color: rng.choice(['#00f2fe', '#4facfe', '#00c6ff', '#fa709a', '#fee140', '#a1c4fd']),
+        char: rng.choice(['{', '}', '</>', 'AI', '0', '1', 'fn', '()', '⚡', '✨']),
+        alpha: rng.float(0.2, 0.8),
+        phase: rng.float(0, Math.PI * 2)
+    });
+}
+
+// UI Mockup App Window state
+let appWindow = {
+    x: 640,
+    y: 320,
+    w: 0,
+    h: 0,
+    alpha: 0
+};
+
+// GSAP Animations mapped to Timeline
+tl.to(robot, {
+    y: 300,
+    floatY: 15,
+    duration: D,
+    ease: "sine.inOut"
+}, 0);
+
+tl.fromTo(robot, { scale: 0, x: 200 }, {
+    scale: 1,
+    x: 400,
+    duration: 1.5,
+    ease: "back.out(1.7)"
+}, 0.2);
+
+tl.to(robot, {
+    x: 420,
+    duration: 3,
+    ease: "power1.inOut"
+}, 1.7);
+
+// Wand swinging action
+tl.to(robot, {
+    armAngle: -0.8,
+    wandGlow: 1,
+    duration: 0.4,
+    ease: "power2.out"
+}, 1.2);
+
+tl.to(robot, {
+    armAngle: 1.2,
+    wandGlow: 2,
+    duration: 0.6,
+    ease: "power2.inOut"
+}, 1.6);
+
+tl.to(robot, {
+    armAngle: 0.2,
+    wandGlow: 1.5,
+    duration: 1.0,
+    ease: "sine.out"
+}, 2.2);
+
+// App Window magically appearing
+tl.fromTo(appWindow, { w: 0, h: 0, alpha: 0 }, {
+    w: 460,
+    h: 320,
+    alpha: 1,
+    x: 820,
+    y: 310,
+    duration: 1.2,
+    ease: "elastic.out(1, 0.75)"
+}, 1.8);
+
+// Render function
+function renderFrame(t) {
+    ctx.clearRect(0, 1, 1280, 720); // Canvas clear
+
+    // Background gradient effect
+    let bgGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 800);
+    bgGrad.addColorStop(0, '#131c31');
+    bgGrad.addColorStop(1, '#070a12');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Draw grid lines in background (tech vibe)
+    ctx.strokeStyle = 'rgba(0, 242, 254, 0.04)';
+    ctx.lineWidth = 1;
+    let gridSize = 60;
+    let gridOffset = (t * 20) % gridSize;
+    ctx.beginPath();
+    for(let x = 0; x <= 1280; x += gridSize) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 720);
+    }
+    for(let y = 0; y <= 720; y += gridSize) {
+        ctx.moveTo(0, y + gridOffset);
+        ctx.lineTo(1280, y + gridOffset);
+    }
+    ctx.stroke();
+
+    // Draw floating code / particle elements
+    particles.forEach((p, idx) => {
+        let px = p.x + Math.sin(t * 2 + p.phase) * 20;
+        let py = (p.y + t * 30 * (idx % 2 === 0 ? 1 : -1) + 720) % 720;
+        ctx.save();
+        ctx.globalAlpha = p.alpha * (0.5 + 0.5 * Math.sin(t * 4 + p.phase));
+        ctx.font = 'bold 16px "Noto Sans", sans-serif';
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.fillText(p.char, px, py);
+        ctx.restore();
+    });
+
+    // Draw App UI Mockup (Generated by AI)
+    if (appWindow.alpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = appWindow.alpha;
+        ctx.shadowColor = 'rgba(0, 242, 254, 0.4)';
+        ctx.shadowBlur = 30;
+        
+        // Window shadow & body
+        ctx.fillStyle = '#111827';
+        ctx.roundRect(appWindow.x - appWindow.w/2, appWindow.y - appWindow.h/2, appWindow.w, appWindow.h, 16);
+        ctx.fill();
+        ctx.strokeStyle = '#00f2fe';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Window Header
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.roundRect(appWindow.x - appWindow.w/2, appWindow.y - appWindow.h/2, appWindow.w, 40, [16, 16, 0, 0]);
+        ctx.fill();
+
+        // Window dots
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(appWindow.x - appWindow.w/2 + 20, appWindow.y - appWindow.h/2 + 20, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(appWindow.x - appWindow.w/2 + 40, appWindow.y - appWindow.h/2 + 20, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(appWindow.x - appWindow.w/2 + 60, appWindow.y - appWindow.h/2 + 20, 6, 0, Math.PI*2); ctx.fill();
+
+        // App Content Mockup (UI elements)
+        if (appWindow.w > 300) {
+            // Header bar inside app
+            ctx.fillStyle = '#374151';
+            ctx.roundRect(appWindow.x - appWindow.w/2 + 20, appWindow.y - appWindow.h/2 + 60, 140, 24, 6);
+            ctx.fill();
+            ctx.fillStyle = '#00f2fe';
+            ctx.roundRect(appWindow.x - appWindow.w/2 + 20, appWindow.y - appWindow.h/2 + 96, appWindow.w - 40, 80, 8);
+            ctx.fill();
+
+            // Cards
+            ctx.fillStyle = '#1f2937';
+            ctx.roundRect(appWindow.x - appWindow.w/2 + 20, appWindow.y - appWindow.h/2 + 190, 130, 90, 8);
+            ctx.fill();
+            ctx.roundRect(appWindow.x - appWindow.w/2 + 165, appWindow.y - appWindow.h/2 + 190, 130, 90, 8);
+            ctx.fill();
+            ctx.roundRect(appWindow.x - appWindow.w/2 + 310, appWindow.y - appWindow.h/2 + 190, appWindow.w - 330, 90, 8);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    // Draw Robot Character
+    ctx.save();
+    let rx = robot.x;
+    let ry = robot.y + Math.sin(t * 3) * robot.floatY;
+    ctx.translate(rx, ry);
+    ctx.scale(robot.scale, robot.scale);
+
+    // Robot Glow Aura
+    let aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
+    aura.addColorStop(0, 'rgba(0, 242, 254, 0.25)');
+    aura.addColorStop(1, 'rgba(0, 242, 254, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 120, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Robot Body (Cute rounded tech chassis)
+    ctx.shadowColor = 'rgba(0, 242, 254, 0.5)';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-50, -40, 100, 90, 25);
+    ctx.fill();
+    ctx.stroke();
+
+    // Robot Screen / Face
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-35, -25, 70, 50, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated Eyes (Glowing blue ovals/arcs)
+    ctx.fillStyle = '#00f2fe';
+    ctx.shadowColor = '#00f2fe';
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.ellipse(-15, -2, 7, 10 + Math.sin(t*5)*2, 0, 0, Math.PI*2);
+    ctx.ellipse(15, -2, 7, 10 + Math.sin(t*5)*2, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Robot Antenna & Magic Wand Arm
+    ctx.strokeStyle = '#00f2fe';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -40);
+    ctx.lineTo(0, -65);
+    ctx.stroke();
+
+    // Antenna ball
+    ctx.fillStyle = '#fa709a';
+    ctx.shadowColor = '#fa709a';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(0, -70, 8 + Math.sin(t*8)*3, 0, Math.PI*2);
+    ctx.fill();
+
+    // Arms & Magic Wand
+    ctx.save();
+    ctx.translate(45, 10);
+    ctx.rotate(robot.armAngle);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(40, -30);
+    ctx.stroke();
+
+    // Wand Star Tip
+    ctx.translate(40, -30);
+    ctx.rotate(t * 5);
+    ctx.fillStyle = '#fee140';
+    ctx.shadowColor = '#fee140';
+    ctx.shadowBlur = 25 * robot.wandGlow;
+    
+    // Draw Star
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+        ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * 16, -Math.sin((18 + i * 72) * Math.PI / 180) * 16);
+        ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * 8, -Math.sin((54 + i * 72) * Math.PI / 180) * 8);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+
+    // Update Captions based on audio time (t)
+    window.__words.forEach((item, idx) => {
+        const el = document.getElementById('w-' + idx);
+        if (t >= item.s && t <= item.e + 0.3) {
+            let p = (t - item.s) / (item.e - item.s);
+            p = Math.min(Math.max(p, 0), 1);
+            let easeP = XV.E.elasticOut(p);
+            el.style.opacity = 1;
+            el.style.transform = `translateY(${lerp(20, 0, easeP)}px) scale(${lerp(0.8, 1, easeP)})`;
+        } else if (t > item.e + 0.3) {
+            el.style.opacity = 0.4;
+            el.style.transform = 'translateY(0px) scale(1)';
+        } else {
+            el.style.opacity = 0;
+            el.style.transform = 'translateY(20px) scale(0.9)';
+        }
+    });
+
+    // Fade overlay (in/out)
+    const fadeAlpha = 1 - XV.fade(t, D);
+    document.getElementById('fade-overlay').style.opacity = fadeAlpha;
+}
+
+// Required __seek hook for rendering engine
+window.__seek = function(t) {
+    tl.time(t);
+    renderFrame(t);
+};
+
+// Helper lerp
+function lerp(a, b, n) {
+    return (1 - n) * a + n * b;
+}
+</script>
+</body>
+</html>

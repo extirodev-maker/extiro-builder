@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#04030c}
+canvas{position:absolute;left:0;top:0}
+#cap{position:absolute;left:80px;right:80px;bottom:70px;text-align:center;font:700 44px/1.25 'Noto Sans','Noto Sans Devanagari',sans-serif;color:#fff;text-shadow:0 4px 22px rgba(0,0,0,.7)}
+#cap b{color:#7df9ff;text-shadow:0 0 24px #00e5ff}
+#dark{position:absolute;inset:0;background:#000;pointer-events:none}
+</style><script src="xv.js"></script></head><body><canvas id="c" width="1280" height="720"></canvas><div id="cap"></div><div id="dark"></div>
+<script>
+// Backup scene: sirf text nahi, poori motion-graphics (orb, rings, shapes, parallax, rays). Caption bas 5 shabd.
+const c=document.getElementById('c'),x=c.getContext('2d'),cap=document.getElementById('cap'),dark=document.getElementById('dark');
+const text=String(window.__narration||'');
+let h=0;for(const ch of text)h=(h*31+ch.charCodeAt(0))>>>0;
+const hue=h%360, R=XV.rng(h||1);
+const shapes=[...Array(26)].map((_,i)=>({x:R()*1280,y:R()*720,s:14+R()*46,v:12+R()*30,r:R()*6.28,w:(R()-.5)*1.2,k:i%3,h:hue+R()*70-20}));
+function poly(n,rad,rot){x.beginPath();for(let i=0;i<n;i++){const a=rot+i*6.2832/n;i?x.lineTo(Math.cos(a)*rad,Math.sin(a)*rad):x.moveTo(Math.cos(a)*rad,Math.sin(a)*rad)}x.closePath()}
+window.__seek=function(t){
+  const D=window.__duration||5,W=window.__words||[],cur=XV.current(t);
+  const since=cur>=0?t-W[cur].s:9,beat=Math.exp(-since*5);
+  // background
+  const g=x.createLinearGradient(0,0,1280,720);
+  g.addColorStop(0,`hsl(${hue+XV.noise(t*.2)*25},60%,12%)`);g.addColorStop(1,`hsl(${hue+70},65%,7%)`);
+  x.fillStyle=g;x.fillRect(0,0,1280,720);
+  // rotating light rays
+  x.save();x.translate(640,330);x.rotate(t*.12);
+  for(let i=0;i<9;i++){x.rotate(6.2832/9);const rg=x.createLinearGradient(0,0,0,-700);rg.addColorStop(0,`hsla(${hue+40},90%,65%,${.10+beat*.08})`);rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.beginPath();x.moveTo(-18,0);x.lineTo(18,0);x.lineTo(90,-700);x.lineTo(-90,-700);x.fill()}
+  x.restore();
+  // parallax waves
+  for(let l=0;l<3;l++){x.beginPath();x.moveTo(0,720);for(let px=0;px<=1280;px+=16){x.lineTo(px,520+l*55+Math.sin(px/(150+l*60)+t*(.5+l*.3))*(22+l*8)+XV.noise(px/200+t*.3,l+2)*14)}x.lineTo(1280,720);x.closePath();x.fillStyle=`hsla(${hue+l*25},70%,${20+l*7}%,${.35+l*.12})`;x.fill()}
+  // floating shapes
+  shapes.forEach(s=>{const py=(s.y-t*s.v+720*3)%720,px=s.x+Math.sin(t*.6+s.r)*40;x.save();x.translate(px,py);x.rotate(s.r+t*s.w);x.globalAlpha=.16+.14*Math.sin(t+s.r);x.fillStyle=`hsl(${s.h},85%,62%)`;
+    const sc=s.s*(1+beat*.25);if(s.k===0){x.beginPath();x.arc(0,0,sc/2,0,6.2832);x.fill()}else if(s.k===1){x.fillRect(-sc/2,-sc/2,sc,sc)}else{poly(3,sc/1.6,0);x.fill()}x.restore()});
+  // orbit rings + dots
+  x.save();x.translate(640,330);x.lineWidth=2;
+  for(let r=0;r<3;r++){const rad=150+r*62+beat*10;x.strokeStyle=`hsla(${hue+40+r*20},90%,70%,${.5-r*.12})`;x.beginPath();x.arc(0,0,rad,0,6.2832);x.stroke();
+    for(let d=0;d<4;d++){const a=t*(.6+r*.25)*(r%2?-1:1)+d*1.5708;x.fillStyle=`hsl(${hue+60},95%,75%)`;x.beginPath();x.arc(Math.cos(a)*rad,Math.sin(a)*rad,6+beat*5,0,6.2832);x.fill()}}
+  // core orb (shabd bolte hi dhadakta hai)
+  const cr=70+beat*26+Math.sin(t*3)*4,og=x.createRadialGradient(0,0,4,0,0,cr*2.2);
+  og.addColorStop(0,'rgba(255,255,255,.95)');og.addColorStop(.25,`hsla(${hue+30},95%,70%,.9)`);og.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=og;x.beginPath();x.arc(0,0,cr*2.2,0,6.2832);x.fill();
+  x.rotate(t*.8);x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=2.5;poly(6,cr*1.15,0);x.stroke();
+  x.restore();
+  // dhool ke kan
+  for(let i=0;i<50;i++){const a=R2(i);x.fillStyle=`rgba(200,230,255,${.1+.25*a})`;x.beginPath();x.arc((a*1280*7+t*20*(1+i%3))%1280,(i*53.7+t*(8+i%5*6))%720,1+i%3,0,6.2832);x.fill()}
+  XV.vignette(x,1280,720);XV.grain(x,1280,720,t);
+  // sirf chhota caption (aas-paas ke 5 shabd)
+  if(cur>=0){const a=Math.max(0,cur-2),b=Math.min(W.length,cur+3);cap.innerHTML=W.slice(a,b).map((w,i)=>(a+i===cur?'<b>'+esc(w.w)+'</b>':esc(w.w))).join(' ');cap.style.opacity=XV.fade(t,D)}else cap.innerHTML='';
+  dark.style.opacity=1-XV.fade(t,D);
+};
+function R2(i){const v=Math.sin(i*91.7+hue)*43758.5453;return v-Math.floor(v)}
+function esc(s){return String(s).replace(/[<>&]/g,'')}
+</script></body></html>

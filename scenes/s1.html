@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+  
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #060913;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+  }
+
+  .scene {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+  }
+
+  /* Background Grid */
+  .grid-bg {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background-image: 
+      linear-gradient(rgba(99, 102, 241, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(99, 102, 241, 0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+    transform: perspective(500px) rotateX(60deg) translateY(-100px) translateZ(-200px);
+    transform-origin: top center;
+  }
+
+  /* Glow Orbs */
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    z-index: 0;
+  }
+  .orb-1 { width: 400px; height: 400px; background: rgba(79, 70, 229, 0.15); top: 100px; left: 200px; }
+  .orb-2 { width: 500px; height: 500px; background: rgba(147, 51, 234, 0.12); top: 150px; right: 150px; }
+
+  /* Canvas Layer for 2D UI & Code */
+  #mainCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 1280px; height: 720px;
+    z-index: 2;
+  }
+
+  /* Subtitles / Typography */
+  .caption-container {
+    position: absolute;
+    bottom: 60px;
+    left: 0;
+    width: 1280px;
+    text-align: center;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .word {
+    font-size: 44px;
+    font-weight: 900;
+    color: #ffffff;
+    opacity: 0;
+    transform: translateY(25px) scale(0.9);
+    display: inline-block;
+    text-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 20px rgba(99,102,241,0.5);
+  }
+
+  .highlight {
+    background: linear-gradient(135deg, #818cf8 0%, #c084fc 50%, #f472b6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Fade Overlay */
+  #fadeOverlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #060913;
+    opacity: 1;
+    z-index: 100;
+    pointer-events: none;
+  }
+</style>
+
+<!-- GSAP -->
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+<!-- XV helper -->
+<script src="/xv.js"></script>
+</head>
+<body>
+
+<div class="scene">
+  <div class="grid-bg"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <canvas id="mainCanvas" width="1280" height="720"></canvas>
+
+  <div class="caption-container" id="captionBox"></div>
+  <div id="fadeOverlay"></div>
+</div>
+
+<script>
+  window.__duration = 6.0;
+  window.__narration = "Chahe chhota game ho, tool ho ya poora business app, bas ek line likho aur Extiro ka magic dekho!";
+  
+  window.__words = [
+    { w: "Chahe", s: 0.3, e: 0.7 },
+    { w: "chhota", s: 0.7, e: 1.0 },
+    { w: "game", s: 1.0, e: 1.3 },
+    { w: "ho,", s: 1.3, e: 1.5 },
+    { w: "tool", s: 1.6, e: 2.0 },
+    { w: "ho", s: 2.0, e: 2.2 },
+    { w: "ya", s: 2.2, e: 2.4 },
+    { w: "poora", s: 2.4, e: 2.8 },
+    { w: "business", s: 2.8, e: 3.3 },
+    { w: "app,", s: 3.3, e: 3.6 },
+    { w: "bas", s: 3.8, e: 4.1 },
+    { w: "ek", s: 4.1, e: 4.3 },
+    { w: "line", s: 4.3, e: 4.7 },
+    { w: "likho", s: 4.7, e: 5.1 },
+    { w: "aur", s: 5.1, e: 5.3 },
+    { w: "Extiro", s: 5.3, e: 5.7 },
+    { w: "ka", s: 5.7, e: 5.8 },
+    { w: "magic", s: 5.8, e: 6.0 }
+  ];
+
+  const canvas = document.getElementById('mainCanvas');
+  const ctx = canvas.getContext('2d');
+  const captionBox = document.getElementById('captionBox');
+  const fadeOverlay = document.getElementById('fadeOverlay');
+
+  // Setup Subtitles DOM
+  window.__words.forEach((item, idx) => {
+    const span = document.createElement('span');
+    span.className = 'word' + (['game', 'business', 'Extiro', 'magic'].includes(item.w.replace(/[,.]/g,'')) ? ' highlight' : '');
+    span.id = 'word-' + idx;
+    span.innerText = item.w + ' ';
+    captionBox.appendChild(span);
+  });
+
+  // GSAP Timeline setup for animations
+  const tl = gsap.timeline({ paused: true });
+
+  // Animation Objects State Holder
+  const state = {
+    phoneY: 900,
+    phoneScale: 0.6,
+    phoneRot: -0.2,
+    codeProgress: 0,
+    uiProgress: 0,
+    magicBurst: 0,
+    codeTextOpacity: 1,
+    floatingIconsY: 0
+  };
+
+  // Timeline choreography
+  tl.to(state, { phoneY: 360, phoneScale: 1, phoneRot: 0, duration: 1.2, ease: "back.out(1.2)" }, 0.2)
+    .to(state, { codeProgress: 1, duration: 1.5, ease: "power2.out" }, 1.2)
+    .to(state, { codeTextOpacity: 0, duration: 0.3 }, 2.7)
+    .to(state, { uiProgress: 1, duration: 1.8, ease: "power3.out" }, 3.0)
+    .to(state, { magicBurst: 1, duration: 1.2, ease: "elastic.out(1, 0.5)" }, 4.5)
+    .to(state, { floatingIconsY: -20, duration: 1.5, repeat: -1, yoyo: true, ease: "sine.inOut" }, 3.0);
+
+  // Helper for rounded rect
+  function drawRoundRect(x, y, w, h, r, fill, stroke, strokeWidth) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = strokeWidth || 1; ctx.stroke(); }
+  }
+
+  // Main Render function per frame t
+  function render(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // --- 1. Draw Floating Elements (Game icon, Tool icon, Business icon on sides) ---
+    ctx.save();
+    let floatY = Math.sin(t * 2) * 15;
+    
+    // Left Side: Game / Tool Card
+    ctx.save();
+    ctx.translate(220, 240 + floatY);
+    ctx.rotate(-0.05);
+    drawRoundRect(-90, -50, 180, 100, 16, 'rgba(30, 41, 59, 0.7)', 'rgba(99, 102, 241, 0.3)', 2);
+    ctx.fillStyle = '#818cf8';
+    ctx.font = 'bold 16px Noto Sans';
+    ctx.fillText('🎮 Game.ext', -70, -10);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '12px Noto Sans';
+    ctx.fillText('Score: 9999', -70, 20);
+    // mini button
+    drawRoundRect(20, -5, 50, 22, 6, '#4f46e5');
+    ctx.fillStyle = '#fff'; ctx.font = '10px Noto Sans'; ctx.fillText('PLAY', 31, 10);
+    ctx.restore();
+
+    // Right Side: Business App Card
+    ctx.save();
+    ctx.translate(1060, 320 - floatY);
+    ctx.rotate(0.05);
+    drawRoundRect(-100, -60, 200, 120, 16, 'rgba(30, 41, 59, 0.7)', 'rgba(168, 85, 247, 0.3)', 2);
+    ctx.fillStyle = '#c084fc';
+    ctx.font = 'bold 16px Noto Sans';
+    ctx.fillText('📊 Revenue', -80, -20);
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 22px Noto Sans';
+    ctx.fillText('+142.8%', -80, 15);
+    // mini chart line
+    ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-80, 45); ctx.lineTo(-40, 30); ctx.lineTo(0, 40); ctx.lineTo(60, 10); ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+
+    // --- 2. Draw Central Phone Mockup ---
+    ctx.save();
+    ctx.translate(640, state.phoneY);
+    ctx.scale(state.phoneScale, state.phoneScale);
+    ctx.rotate(state.phoneRot);
+
+    // Phone Shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    drawRoundRect(-170, -330, 340, 680, 44);
+    ctx.filter = 'blur(30px)';
+    ctx.fill();
+    ctx.restore();
+
+    // Phone Outer Frame
+    drawRoundRect(-160, -320, 320, 640, 40, '#1e293b', '#475569', 4);
+    // Phone Inner Screen
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-148, -308, 296, 616, 32);
+    ctx.clip();
+
+    // Screen Background Gradient
+    let grad = ctx.createLinearGradient(-148, -308, 148, 308);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#090d16');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-148, -308, 296, 616);
+
+    // Notch / Dynamic Island
+    drawRoundRect(-50, -295, 100, 24, 12, '#000');
+
+    // --- STATE A: Code Editor View ---
+    if (state.codeTextOpacity > 0) {
+      ctx.save();
+      ctx.globalAlpha = state.codeTextOpacity;
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText('// Extiro Magic Line', -128, -230);
+
+      const codeLines = [
+        { text: "app.create({", color: "#e2e8f0" },
+        { text: "  theme: 'cyberpunk',", color: "#f472b6" },
+        { text: "  database: 'auto',", color: "#34d399" },
+        { text: "  aiGen: true", color: "#fbbf24" },
+        { text: "});", color: "#e2e8f0" }
+      ];
+
+      let typedLines = Math.floor(state.codeProgress * codeLines.length);
+      let charProgress = (state.codeProgress * codeLines.length) - typedLines;
+
+      ctx.font = '12px monospace';
+      for (let i = 0; i <= typedLines && i < codeLines.length; i++) {
+        let lY = -200 + (i * 24);
+        let txt = codeLines[i].text;
+        if (i === typedLines) {
+          let charLen = Math.floor(txt.length * (state.codeProgress * codeLines.length % 1));
+          txt = txt.substring(0, charLen);
+        }
+        ctx.fillStyle = codeLines[i].color;
+        ctx.fillText(txt, -128, lY);
+      }
+
+      // Blinking cursor
+      if (Math.floor(t * 6) % 2 === 0 && state.codeProgress < 1) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-128 + (typedLines === 0 ? 80 : 40), -212, 8, 14);
+      }
+      ctx.restore();
+    }
+
+    // --- STATE B: Generated UI View ---
+    if (state.uiProgress > 0) {
+      ctx.save();
+      let p = state.uiProgress;
+
+      // Header App Title
+      ctx.globalAlpha = Math.min(1, p * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 18px Noto Sans';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡ Extiro App', 0, -240);
+
+      // Hero Card inside app
+      ctx.save();
+      ctx.translate(0, -200);
+      let cardH = 120 * Math.min(1, p * 1.5);
+      drawRoundRect(-124, 0, 248, cardH, 16, 'rgba(99, 102, 241, 0.15)', 'rgba(99, 102, 241, 0.4)', 2);
+      if (p > 0.3) {
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px Noto Sans'; ctx.textAlign = 'left';
+        ctx.fillText('Instant SaaS Dashboard', -104, 35);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px Noto Sans';
+        ctx.fillText('Auto-scaled & optimized', -104, 60);
+      }
+      ctx.restore();
+
+      // Feature Buttons Grid (Pop in one by one)
+      let btnConfigs = [
+        { x: -124, y: -60, w: 118, h: 70, label: '🚀 Launch', col: '#4f46e5' },
+        { x: 6, y: -60, w: 118, h: 70, label: '🎨 Theme', col: '#9333ea' },
+        { x: -124, y: 20, w: 118, h: 70, label: '🔒 Secure', col: '#0d9488' },
+        { x: 6, y: 20, w: 118, h: 70, label: '📈 Analytics', col: '#db2777' },
+      ];
+
+      btnConfigs.forEach((btn, idx) => {
+        let delay = 0.2 + (idx * 0.15);
+        let btnProg = XV.clamp((p - delay) / 0.4, 0, 1);
+        if (btnProg > 0) {
+          ctx.save();
+          ctx.translate(btn.x + btn.w/2, btn.y + btn.h/2);
+          ctx.scale(btnProg, btnProg);
+          ctx.translate(-(btn.x + btn.w/2), -(btn.y + btn.h/2));
+
+          drawRoundRect(btn.x, btn.y, btn.w, btn.h, 12, btn.col);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 13px Noto Sans';
+          ctx.textAlign = 'center';
+          ctx.fillText(btn.label, btn.x + btn.w/2, btn.y + btn.h/2 + 5);
+          ctx.restore();
+        }
+      });
+
+      // Bottom List Items
+      let listProg = XV.clamp((p - 0.6) / 0.4, 0, 1);
+      if (listProg > 0) {
+        ctx.save();
+        ctx.globalAlpha = listProg;
+        for (let i = 0; i < 3; i++) {
+          let lY = 110 + (i * 50);
+          drawRoundRect(-124, lY, 248, 40, 10, 'rgba(30, 41, 59, 0.6)');
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(-100, lY + 20, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.font = '12px Noto Sans'; ctx.textAlign = 'left';
+          ctx.fillText('Component module #' + (i+1), -80, lY + 25);
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // --- Magic Burst Effect ---
+    if (state.magicBurst > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(244, 114, 182, ${1 - state.magicBurst})`;
+      ctx.lineWidth = 4 * (1 - state.magicBurst);
+      ctx.beginPath();
+      ctx.arc(0, 0, 180 * state.magicBurst, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore(); // End screen clip
+    ctx.restore(); // End phone transform
+
+    // --- 3. Handle Subtitles Sync ---
+    const words = window.__words;
+    words.forEach((item, idx) => {
+      const el = document.getElementById('word-' + idx);
+      if (!el) return;
+      
+      if (t >= item.s && t <= item.e + 0.3) {
+        let p = (t - item.s) / (item.e - item.s);
+        p = XV.clamp(p, 0, 1);
+        let easeP = XV.E.outBack(p);
+        el.style.opacity = XV.clamp(p * 2, 0, 1);
+        el.style.transform = `translateY(${25 * (1 - easeP)}px) scale(${0.8 + 0.2 * easeP})`;
+      } else if (t > item.e + 0.3) {
+        el.style.opacity = 0.85;
+        el.style.transform = 'translateY(0px) scale(1)';
+      } else {
+        el.style.opacity = 0;
+        el.style.transform = 'translateY(25px) scale(0.9)';
+      }
+    });
+
+    // --- 4. Fade In / Out ---
+    let fadeVal = 1 - XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = fadeVal;
+  }
+
+  // Mandatory seek function for rendering engine
+  window.__seek = function(t) {
+    tl.time(t);
+    render(t);
+  };
+</script>
+
+</body>
+</html>
