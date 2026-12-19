@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+
+body {
+  margin: 0;
+  width: 1280px;
+  height: 720px;
+  overflow: hidden;
+  background-color: #05050a;
+  font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+  user-select: none;
+}
+
+#canvas-container {
+  position: absolute;
+  width: 1280px;
+  height: 720px;
+}
+
+canvas {
+  width: 1280px;
+  height: 720px;
+  display: block;
+}
+
+.caption-overlay {
+  position: absolute;
+  bottom: 80px;
+  width: 1280px;
+  text-align: center;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.caption-word {
+  display: inline-block;
+  font-size: 54px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 0 20px rgba(0, 243, 255, 0.6), 0 0 40px rgba(0, 243, 255, 0.3);
+  opacity: 0;
+  transform: translateY(30px) scale(0.9);
+  margin: 0 8px;
+}
+
+#fade-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  background: #000000;
+  pointer-events: none;
+  z-index: 100;
+  opacity: 1;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+
+<div id="canvas-container">
+  <canvas id="stage" width="1280" height="720"></canvas>
+</div>
+
+<div class="caption-overlay" id="captionBox"></div>
+<div id="fade-overlay"></div>
+
+<script>
+const narrationText = "Coding se lagta hai darr? Chhodiye ab sabhi chintaen, kyunki Extiro AI le kar aaya hai ek naya jaadui andaaz!";
+window.__narration = narrationText;
+window.__duration = 7.5;
+window.__words = XV.words(narrationText, 0.3);
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const captionBox = document.getElementById('captionBox');
+const fadeOverlay = document.getElementById('fade-overlay');
+
+// Setup captions DOM
+captionBox.innerHTML = window.__words.map((w, i) => `<span class="caption-word" id="cw-${i}">${w.w}</span>`).join('');
+
+// Background Particles
+const particles = [];
+for(let i=0; i<60; i++) {
+  particles.push({
+    x: XV.rng(i * 10) * 1280,
+    y: XV.rng(i * 20) * 720,
+    size: XV.rng(i * 30) * 3 + 1,
+    speed: XV.rng(i * 40) * 0.5 + 0.2,
+    alpha: XV.rng(i * 50) * 0.5 + 0.1
+  });
+}
+
+// GSAP Master Timeline for animations
+const tl = gsap.timeline({ paused: true });
+
+// State object for GSAP to tween properties
+const animState = {
+  errorBoxAlpha: 0,
+  errorBoxScale: 0.8,
+  errorBoxY: 0,
+  glitchOffset: 0,
+  beamProgress: 0,
+  beamGlow: 0,
+  iconScale: 0,
+  iconRotate: -30,
+  iconAlpha: 0,
+  magicBurst: 0,
+  bgHue: 220
+};
+
+// 1. Error appears (Coding se lagta hai darr?) ~ t = 0.3 to 2.2
+tl.to(animState, { errorBoxAlpha: 1, errorBoxScale: 1, duration: 0.4, ease: "back.out(1.7)" }, 0.3)
+  .to(animState, { glitchOffset: 5, duration: 0.1, yoyo: true, repeat: 3 }, 0.8)
+  .to(animState, { errorBoxAlpha: 0, errorBoxScale: 0.9, duration: 0.3, ease: "power2.in" }, 2.0);
+
+// 2. Beam arrives & transforms (Chhodiye ab sabhi chintaen...) ~ t = 2.3 to 4.5
+tl.to(animState, { beamProgress: 1, beamGlow: 1, duration: 0.6, ease: "power4.out" }, 2.3)
+  .to(animState, { magicBurst: 1, duration: 0.8, ease: "power2.out" }, 2.8)
+  .to(animState, { bgHue: 280, duration: 1.5 }, 2.5);
+
+// 3. Extiro AI App Icon appears (kyunki Extiro AI...) ~ t = 4.5 to 7.1
+tl.to(animState, { iconAlpha: 1, iconScale: 1, iconRotate: 0, duration: 0.8, ease: "elastic.out(1, 0.5)" }, 4.5)
+  .to(animState, { iconScale: 1.05, duration: 1.2, yoyo: true, repeat: 1, ease: "sine.inOut" }, 5.3);
+
+window.__seek = function(t) {
+  // Seek GSAP timeline
+  tl.time(t);
+
+  // Fade in/out
+  const fade = XV.fade(t, window.__duration);
+  fadeOverlay.style.opacity = 1 - fade;
+
+  // Clear canvas with deep tech gradient background
+  ctx.save();
+  const grad = ctx.createLinearGradient(0, 0, 1280, 720);
+  grad.addColorStop(0, '#050510');
+  grad.addColorStop(0.5, '#0b0b1a');
+  grad.addColorStop(1, '#020208');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Draw background floating particles
+  particles.forEach((p, idx) => {
+    p.y -= p.speed;
+    if(p.y < 0) p.y = 720;
+    ctx.fillStyle = `rgba(0, 243, 255, ${p.alpha * (0.3 + 0.7 * (animState.beamProgress))})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const cx = 640;
+  const cy = 340;
+
+  // --- ELEMENT 1: ERROR BOX ---
+  if (animState.errorBoxAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = animState.errorBoxAlpha;
+    ctx.translate(cx + (Math.sin(t*50) * animState.glitchOffset), cy);
+    ctx.scale(animState.errorBoxScale, animState.errorBoxScale);
+
+    // Box background
+    ctx.fillStyle = 'rgba(20, 10, 15, 0.9)';
+    ctx.strokeStyle = '#ff3366';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#ff3366';
+    ctx.shadowBlur = 25;
+    ctx.beginPath();
+    ctx.roundRect(-280, -90, 560, 180, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Window Header dots
+    ctx.fillStyle = '#ff3366';
+    ctx.beginPath(); ctx.arc(-240, -55, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ff9933';
+    ctx.beginPath(); ctx.arc(-220, -55, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#33cc66';
+    ctx.beginPath(); ctx.arc(-200, -55, 6, 0, Math.PI*2); ctx.fill();
+
+    // Error Text inside box
+    ctx.fillStyle = '#ff6b81';
+    ctx.font = 'bold 22px "Noto Sans", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('ERR_SYNTAX_CRITICAL_FAILURE', -240, -10);
+
+    ctx.fillStyle = '#8b8ba7';
+    ctx.font = '16px "Noto Sans", monospace';
+    ctx.fillText('at ExtiroCore.compiler(Line 404:9)', -240, 25);
+    ctx.fillText('>> System halted due to unmatched logic.', -240, 50);
+
+    ctx.restore();
+  }
+
+  // --- ELEMENT 2: NEON BEAM & MAGIC BURST ---
+  if (animState.beamProgress > 0) {
+    ctx.save();
+    const beamY = -200 + (animState.beamProgress * 920);
+    
+    // Vertical Laser Beam
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 40;
+    const beamGrad = ctx.createLinearGradient(cx, beamY - 150, cx, beamY + 150);
+    beamGrad.addColorStop(0, 'rgba(0,243,255,0)');
+    beamGrad.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+    beamGrad.addColorStop(1, 'rgba(0,243,255,0)');
+    
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(cx - 15, 0, 30, 720);
+
+    // Impact Ring / Burst
+    if (animState.magicBurst > 0) {
+      const radius = animState.magicBurst * 180;
+      const ringAlpha = (1 - animState.magicBurst);
+      ctx.strokeStyle = `rgba(0, 243, 255, ${ringAlpha})`;
+      ctx.lineWidth = 4 * ringAlpha;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Secondary purple ring
+      ctx.strokeStyle = `rgba(180, 0, 255, ${ringAlpha * 0.8})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // --- ELEMENT 3: EXTIRO AI GLOWING APP ICON ---
+  if (animState.iconAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = animState.iconAlpha;
+    ctx.translate(cx, cy);
+    ctx.rotate(animState.iconRotate * Math.PI / 180);
+    ctx.scale(animState.iconScale, animState.iconScale);
+
+    // Outer Glow / Aura
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 50;
+
+    // App Icon Rounded Card
+    const iconGrad = ctx.createLinearGradient(-110, -110, 110, 110);
+    iconGrad.addColorStop(0, '#00f3ff');
+    iconGrad.addColorStop(0.5, '#7000ff');
+    iconGrad.addColorStop(1, '#ff007b');
+    
+    ctx.fillStyle = iconGrad;
+    ctx.beginPath();
+    ctx.roundRect(-110, -110, 220, 220, 50);
+    ctx.fill();
+
+    // Inner dark plate
+    ctx.fillStyle = '#0a0a16';
+    ctx.beginPath();
+    ctx.roundRect(-98, -98, 196, 196, 42);
+    ctx.fill();
+
+    // Geometric AI Node Graphics inside Icon
+    ctx.strokeStyle = '#00f3ff';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 15;
+
+    // Connecting lines
+    ctx.beginPath();
+    ctx.moveTo(-40, 30); ctx.lineTo(0, -40); ctx.lineTo(40, 30); ctx.closePath();
+    ctx.stroke();
+
+    // Glowing Nodes (Vertices)
+    ctx.fillStyle = '#ffffff';
+    [-40, 0, 40].forEach((nx, i) => {
+      const ny = (i === 1) ? -40 : 30;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Central pulsing AI Core
+    ctx.fillStyle = '#00f3ff';
+    ctx.beginPath();
+    ctx.arc(0, -5, 12 + Math.sin(t * 8) * 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sparkles / Stars
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-70, -70, 3, 0, Math.PI*2);
+    ctx.arc(70, 70, 4, 0, Math.PI*2);
+    ctx.arc(75, -60, 2.5, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  // --- CAPTIONS SYNC ---
+  window.__words.forEach((w, i) => {
+    const el = document.getElementById(`cw-${i}`);
+    if (!el) return;
+    if (t >= w.s && t <= w.e + 0.3) {
+      const prog = (t - w.s) / (w.e - w.s + 0.1);
+      const currentProgress = XV.clamp(prog, 0, 1);
+      const easeVal = XV.E.out(currentProgress, 2);
+      
+      el.style.opacity = easeVal;
+      el.style.transform = `translateY(${XV.lerp(30, 0, easeVal)}px) scale(${XV.lerp(0.9, 1, easeVal)})`;
+    } else if (t > w.e + 0.3) {
+      el.style.opacity = 0.7;
+      el.style.transform = 'translateY(0px) scale(1)';
+    } else {
+      el.style.opacity = 0;
+      el.style.transform = 'translateY(30px) scale(0.9)';
+    }
+  });
+};
+</script>
+
+</body>
+</html>

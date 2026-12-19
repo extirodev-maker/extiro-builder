@@ -1,0 +1,460 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#04030c}
+canvas{position:absolute;left:0;top:0}
+#cap{position:absolute;left:80px;right:80px;bottom:70px;text-align:center;
+     font:700 44px/1.25 'Noto Sans','Noto Sans Devanagari',sans-serif;
+     color:#fff;text-shadow:0 4px 26px rgba(0,0,0,.9);letter-spacing:.2px}
+#cap b{color:var(--hl,#7df9ff);text-shadow:0 0 26px var(--hl,#00e5ff),0 0 70px rgba(125,249,255,.45)}
+#dark{position:absolute;inset:0;background:#000;pointer-events:none}
+</style><script src="xv.js"></script></head><body>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="cap"></div>
+<div id="dark"></div>
+<script>
+(function(){
+'use strict';
+
+/* ====================== SETUP ====================== */
+const c   = document.getElementById('c'),
+      x   = c.getContext('2d'),
+      cap = document.getElementById('cap'),
+      dark= document.getElementById('dark');
+
+const W=1280, H=720, CX=640, CY=318, TAU=Math.PI*2;
+const cl=(v,a,b)=>v<a?a:(v>b?b:v);
+const hs=(h,s,l,a)=>`hsla(${h},${s}%,${l}%,${a})`;
+
+const text = String(window.__narration||'');
+let seed=0; for(const ch of text) seed=(seed*31+ch.charCodeAt(0))>>>0;
+const R  = XV.rng(seed||1);
+const BH = 180 + (seed % 120);        // base hue  -> cyan … violet … magenta
+const AH = (BH + 58) % 360;           // accent hue
+
+document.documentElement.style.setProperty('--hl', `hsl(${AH},95%,72%)`);
+
+/* frame-stable hash (flicker without storing state) */
+function hr(i,tm){
+  const v = Math.sin(i*12.9898 + tm*78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
+function poly(n,rad,rot){
+  x.beginPath();
+  for(let i=0;i<n;i++){
+    const a=rot+i*TAU/n, px=Math.cos(a)*rad, py=Math.sin(a)*rad;
+    i ? x.lineTo(px,py) : x.moveTo(px,py);
+  }
+  x.closePath();
+}
+function esc(s){ return String(s).replace(/[<>&]/g,''); }
+
+/* ====================== ASSETS ====================== */
+// --- starfield (hyperspace tunnel) ---
+const stars=[];
+for(let i=0;i<260;i++)
+  stars.push({ x:R()*2-1, y:R()*2-1, z:R(), s:.6+R()*1.6, hu:BH+(R()*40-20) });
+
+// --- neural sphere ---
+const NP=46, nodes=[], edges=[];
+for(let i=0;i<NP;i++){
+  const yy = 1-(i+.5)/NP*2;
+  const rr = Math.sqrt(Math.max(0,1-yy*yy));
+  const th = i*2.399963229728653;                 // golden angle
+  nodes.push({ x:Math.cos(th)*rr, y:yy, z:Math.sin(th)*rr });
+}
+for(let i=0;i<NP;i++) for(let j=i+1;j<NP;j++){
+  const a=nodes[i], b=nodes[j];
+  const dx=a.x-b.x, dy=a.y-b.y, dz=a.z-b.z;
+  if(dx*dx+dy*dy+dz*dz < 0.28) edges.push(i,j);
+}
+
+// --- floating tech shards ---
+const shards=[];
+for(let i=0;i<22;i++)
+  shards.push({ x:R()*W, y:R()*H, s:9+R()*26, r:R()*TAU, w:(R()-.5)*.8,
+                v:9+R()*26, k:i%3, hu:BH+(R()*70-35), ph:R()*TAU });
+
+// --- falling data columns ---
+const GLY='0123456789ABCDEF';
+const cols=[];
+for(let i=0;i<11;i++)
+  cols.push({ x:40+i*(W-80)/10 + (R()*40-20), sp:34+R()*46, ph:R()*H, len:6+(i%3) });
+
+// --- scanline pattern ---
+const slc=document.createElement('canvas'); slc.width=4; slc.height=4;
+const slx=slc.getContext('2d');
+slx.fillStyle='rgba(0,0,0,.16)'; slx.fillRect(0,0,4,1);
+const slPat=x.createPattern(slc,'repeat');
+
+function hud(txt,px,py,al,align){
+  x.font='600 11px ui-monospace, Menlo, Consolas, monospace';
+  x.textAlign=align||'left'; x.textBaseline='middle';
+  x.fillStyle=hs(BH,85,al);
+  x.fillText(txt,px,py);
+}
+
+/* ====================== RENDER ====================== */
+window.__seek = function(t){
+
+  const D  = window.__duration || 5;
+  const WD = window.__words || [];
+  const cur = XV.current(t);
+  const since = cur>=0 ? t-WD[cur].s : 9;
+  const beat  = Math.exp(-since*5.5);      // sharp pulse
+  const beat2 = Math.exp(-since*2.0);      // slow afterglow
+  const F     = Math.floor(t*60);
+
+  const cr = 108 + beat*20 + Math.sin(t*2.2)*3;   // core radius
+
+  x.setTransform(1,0,0,1,0,0);
+  x.globalCompositeOperation='source-over';
+  x.globalAlpha=1;
+  x.lineCap='round';
+
+  /* ---------- 1. deep space background ---------- */
+  const g0=x.createLinearGradient(0,0,W,H);
+  g0.addColorStop(0,   `hsl(${BH+15},50%,8%)`);
+  g0.addColorStop(.55, `hsl(${BH},55%,5%)`);
+  g0.addColorStop(1,   `hsl(${AH},55%,4%)`);
+  x.fillStyle=g0; x.fillRect(0,0,W,H);
+
+  // nebula blobs (additive)
+  x.globalCompositeOperation='lighter';
+  for(let i=0;i<3;i++){
+    const nx = CX + Math.cos(t*.10+i*2.1)*430 + XV.noise(t*.06+i)*150;
+    const ny = CY + Math.sin(t*.08+i*1.7)*230 + XV.noise(t*.07+i+9)*110;
+    const nr = 320 + XV.noise(t*.05+i+3)*150;
+    const g  = x.createRadialGradient(nx,ny,0,nx,ny,nr);
+    g.addColorStop(0, hs(i%2?AH:BH, 85, .22+beat*.07));
+    g.addColorStop(1, 'hsla(0,0%,0%,0)');
+    x.fillStyle=g; x.fillRect(nx-nr,ny-nr,nr*2,nr*2);
+  }
+  x.globalCompositeOperation='source-over';
+
+  /* ---------- 2. warp starfield ---------- */
+  const flow = t*0.045;
+  for(let i=0;i<stars.length;i++){
+    const s=stars[i];
+    const z=((s.z-flow)%1+1)%1;
+    if(z<0.055) continue;
+    const k = 400/(z*1.45+0.16);
+    const px = CX + s.x*k, py = CY + s.y*k*0.74;
+    if(px<-30||px>W+30||py<-30||py>H+30) continue;
+    const a  = cl((1-z)*1.15, .03, .95)*.85;
+    const sz = s.s*(0.35 + (1-z)*2.3);
+
+    // warp streak
+    if(z<0.55){
+      const k2 = 400/((z+0.02)*1.45+0.16);
+      x.strokeStyle = hs(s.hu,90,80, a*.35*(.4+beat));
+      x.lineWidth   = sz*.7;
+      x.beginPath();
+      x.moveTo(CX+s.x*k2, CY+s.y*k2*0.74);
+      x.lineTo(px,py);
+      x.stroke();
+    }
+    x.fillStyle = hs(s.hu,85, 72+(1-z)*22, a);
+    x.beginPath(); x.arc(px,py,sz,0,TAU); x.fill();
+  }
+
+  /* ---------- 3. falling data streams ---------- */
+  x.textAlign='center'; x.textBaseline='middle';
+  x.font='600 13px ui-monospace, Menlo, Consolas, monospace';
+  for(let i=0;i<cols.length;i++){
+    const col=cols[i];
+    const head = ((col.ph + t*col.sp) % (H+260));
+    for(let k=0;k<col.len;k++){
+      const yy = head - k*17;
+      if(yy<-10||yy>H+10) continue;
+      const a = .22 - k*.028;
+      if(a<=.02) continue;
+      const ch = GLY[Math.floor(hr(i*17+k*7,F)*16)];
+      x.fillStyle = hs(BH+k*6, 90, a);
+      x.fillText(ch, col.x, yy);
+    }
+  }
+
+  /* ---------- 4. perspective grid floor ---------- */
+  const HZ=424;
+  x.lineWidth=1;
+  for(let i=0;i<16;i++){
+    const z=((i/16)+t*0.30)%1;
+    const y=HZ + (H-HZ)*(z*z);
+    const a=Math.min(1,z*4)*0.30*(1-z*0.55);
+    if(a<=0.004) continue;
+    x.strokeStyle=hs(BH,80,a);
+    x.beginPath(); x.moveTo(0,y); x.lineTo(W,y); x.stroke();
+  }
+  for(let j=-13;j<=13;j++){
+    const xb=CX+j*82, xt=CX+j*82*0.045;
+    const a=0.16*(1-Math.abs(j)/16);
+    x.strokeStyle=hs(BH,80,a);
+    x.beginPath(); x.moveTo(xt,HZ); x.lineTo(xb,H); x.stroke();
+  }
+  // horizon glow
+  const hg=x.createLinearGradient(0,HZ-30,0,HZ+40);
+  hg.addColorStop(0,'hsla(0,0%,0%,0)');
+  hg.addColorStop(.45, hs(AH,90,.22+beat*.10));
+  hg.addColorStop(1,'hsla(0,0%,0%,0)');
+  x.fillStyle=hg; x.fillRect(0,HZ-30,W,70);
+
+  /* ---------- 5. volumetric light rays ---------- */
+  x.save();
+  x.globalCompositeOperation='lighter';
+  x.translate(CX,CY); x.rotate(t*0.10);
+  for(let i=0;i<10;i++){
+    x.rotate(TAU/10);
+    const g=x.createLinearGradient(0,0,0,-820);
+    g.addColorStop(0, hs(BH,80,.10+beat*.10));
+    g.addColorStop(1,'hsla(0,0%,0%,0)');
+    x.fillStyle=g;
+    x.beginPath();
+    x.moveTo(-13,0); x.lineTo(13,0); x.lineTo(72,-820); x.lineTo(-72,-820);
+    x.closePath(); x.fill();
+  }
+  x.restore();
+
+  /* ---------- 6. word shockwaves ---------- */
+  if(since<1.4){
+    const rr=80+since*560, a=Math.exp(-since*3.0)*.50;
+    x.strokeStyle=hs(AH,90,a);
+    x.lineWidth=1.5+(1-Math.min(1,since))*3.5;
+    x.beginPath(); x.arc(CX,CY,rr,0,TAU); x.stroke();
+  }
+  if(since<0.9){
+    const rr=60+since*380, a=Math.exp(-since*4.5)*.40;
+    x.strokeStyle=hs(BH,95,a);
+    x.lineWidth=1.5;
+    x.beginPath(); x.arc(CX,CY,rr,0,TAU); x.stroke();
+  }
+
+  /* ---------- 7. floating tech shards ---------- */
+  for(let i=0;i<shards.length;i++){
+    const s=shards[i];
+    const yy=((s.y - t*s.v)%H + H)%H;
+    const xx=s.x + Math.sin(t*0.35+s.ph)*36;
+    x.save();
+    x.translate(xx,yy);
+    x.rotate(s.r + t*s.w);
+    x.globalAlpha = .13 + .10*Math.sin(t*1.3+s.ph);
+    x.strokeStyle = hs(s.hu,85,65,1);
+    x.lineWidth = 1.6;
+    if(s.k===0) poly(3,s.s,0);
+    else if(s.k===1) poly(4,s.s,0);
+    else poly(6,s.s,0);
+    x.stroke();
+    x.restore();
+  }
+  x.globalAlpha=1;
+
+  /* ---------- 8. neural sphere ---------- */
+  const ay=t*0.45, ax=0.42+Math.sin(t*0.33)*0.35;
+  const cA=Math.cos(ay), sA=Math.sin(ay), cB=Math.cos(ax), sB=Math.sin(ax);
+  const RAD=cr*1.30;
+  const rp=new Float32Array(NP*3);
+  for(let i=0;i<NP;i++){
+    const p=nodes[i];
+    const x1=p.x*cA - p.z*sA;
+    const z1=p.x*sA + p.z*cA;
+    const y1=p.y*cB - z1*sB;
+    const z2=p.y*sB + z1*cB;
+    const per=1/(1.85 - z2);
+    rp[i*3]   = CX + x1*RAD*per;
+    rp[i*3+1] = CY - y1*RAD*per;
+    rp[i*3+2] = z2;
+  }
+  x.lineWidth=1;
+  for(let e=0;e<edges.length;e+=2){
+    const a=edges[e], b=edges[e+1];
+    const z=(rp[a*3+2]+rp[b*3+2])*.5;
+    const al=(.10 + (z+1)*.13)*(.65+beat*.5);
+    x.strokeStyle=hs(BH+(z+1)*18, 90, al);
+    x.beginPath();
+    x.moveTo(rp[a*3],  rp[a*3+1]);
+    x.lineTo(rp[b*3],  rp[b*3+1]);
+    x.stroke();
+  }
+  for(let i=0;i<NP;i++){
+    const z=rp[i*3+2];
+    const al=.25+(z+1)*.35;
+    const sz=1.2+(z+1)*1.6;
+    x.fillStyle=hs(BH+(z+1)*25,95,al);
+    x.beginPath(); x.arc(rp[i*3],rp[i*3+1],sz,0,TAU); x.fill();
+  }
+
+  /* ---------- 9. orbit rings ---------- */
+  const rings=[
+    { rx:cr*1.62, ry:cr*0.52, rot:-0.42+t*0.12, sp: 0.9, hu:BH },
+    { rx:cr*1.95, ry:cr*0.42, rot: 0.55-t*0.09, sp:-0.7, hu:AH }
+  ];
+  for(let idx=0;idx<rings.length;idx++){
+    const rg=rings[idx];
+    x.save();
+    x.translate(CX,CY); x.rotate(rg.rot);
+    x.strokeStyle=hs(rg.hu,85,.34);
+    x.lineWidth=1.6;
+    x.beginPath(); x.ellipse(0,0,rg.rx,rg.ry,0,0,TAU); x.stroke();
+    for(let d=0;d<2;d++){
+      const a=t*rg.sp + d*Math.PI;
+      const px=Math.cos(a)*rg.rx, py=Math.sin(a)*rg.ry;
+      const gg=x.createRadialGradient(px,py,0,px,py,16);
+      gg.addColorStop(0, hs(AH,95,.95));
+      gg.addColorStop(1,'hsla(0,0%,0%,0)');
+      x.fillStyle=gg;
+      x.beginPath(); x.arc(px,py,16,0,TAU); x.fill();
+    }
+    x.restore();
+  }
+
+  /* ---------- 10. tech tick ring ---------- */
+  x.save();
+  x.translate(CX,CY); x.rotate(t*0.28);
+  for(let i=0;i<48;i++){
+    const a=i/48*TAU;
+    const r1=cr*1.52, r2=r1 + ((i%4===0)?13:6);
+    x.strokeStyle=hs(BH,85,(i%4===0)?0.42:0.16);
+    x.lineWidth=(i%4===0)?2:1;
+    x.beginPath();
+    x.moveTo(Math.cos(a)*r1, Math.sin(a)*r1);
+    x.lineTo(Math.cos(a)*r2, Math.sin(a)*r2);
+    x.stroke();
+  }
+  x.restore();
+
+  /* ---------- 11. core orb ---------- */
+  // outer halo (additive)
+  x.globalCompositeOperation='lighter';
+  const halo=x.createRadialGradient(CX,CY,cr*0.4,CX,CY,cr*3.4);
+  halo.addColorStop(0,  hs(BH,90,.12+beat*.16));
+  halo.addColorStop(.5, hs(AH,90,.06+beat*.06));
+  halo.addColorStop(1, 'hsla(0,0%,0%,0)');
+  x.fillStyle=halo;
+  x.beginPath(); x.arc(CX,CY,cr*3.4,0,TAU); x.fill();
+  x.globalCompositeOperation='source-over';
+
+  const orbR = cr*0.44 + beat*12;
+  const og=x.createRadialGradient(
+      CX-orbR*0.35, CY-orbR*0.35, orbR*0.05,
+      CX, CY, orbR*1.75);
+  og.addColorStop(0,   'rgba(255,255,255,.98)');
+  og.addColorStop(.30, hs(BH,95,.85));
+  og.addColorStop(.62, hs(AH,90,.30));
+  og.addColorStop(1,   'hsla(0,0%,0%,0)');
+  x.fillStyle=og;
+  x.beginPath(); x.arc(CX,CY,orbR*1.75,0,TAU); x.fill();
+
+  // rotating glyph polygons
+  x.save();
+  x.translate(CX,CY);
+  x.rotate(t*0.55);
+  x.strokeStyle=hs(BH,95,.55); x.lineWidth=2;
+  poly(6, orbR*1.28, 0); x.stroke();
+  x.rotate(-t*1.05);
+  x.strokeStyle=hs(AH,95,.45); x.lineWidth=1.5;
+  poly(3, orbR*1.65, 0); x.stroke();
+  x.restore();
+
+  /* ---------- 12. HUD ---------- */
+  // corner brackets
+  const M=26, L=40;
+  x.strokeStyle=hs(BH,85,.45); x.lineWidth=2;
+  [[M,M,1,1],[W-M,M,-1,1],[M,H-M,1,-1],[W-M,H-M,-1,-1]].forEach(q=>{
+    const px=q[0], py=q[1], dx=q[2], dy=q[3];
+    x.beginPath();
+    x.moveTo(px+dx*L,py); x.lineTo(px,py); x.lineTo(px,py+dy*L);
+    x.stroke();
+  });
+
+  // top-left telemetry
+  hud('SYS://NEXUS_CORE', 96, 44, .72);
+  hud('SIG '+(0.55+0.45*beat).toFixed(3)+
+      '  SYNC '+String(F%10000).padStart(4,'0'), 96, 62, .38);
+
+  // top-right timecode + progress
+  hud('T+'+t.toFixed(2).padStart(5,'0'), W-96, 44, .60, 'right');
+  const pw=170, px0=W-96-pw, py0=60;
+  x.fillStyle=hs(BH,70,.16); x.fillRect(px0,py0,pw,3);
+  x.fillStyle=hs(AH,95,.85); x.fillRect(px0,py0,pw*cl(t/D,0,1),3);
+
+  // radar
+  const rx=W-124, ry=148, rr=34;
+  x.strokeStyle=hs(BH,85,.30); x.lineWidth=1.4;
+  x.beginPath(); x.arc(rx,ry,rr,0,TAU); x.stroke();
+  x.beginPath(); x.arc(rx,ry,rr*.55,0,TAU); x.stroke();
+  x.beginPath();
+  x.moveTo(rx-rr,ry); x.lineTo(rx+rr,ry);
+  x.moveTo(rx,ry-rr); x.lineTo(rx,ry+rr);
+  x.stroke();
+  const sa=t*1.7;
+  x.strokeStyle=hs(AH,95,.65); x.lineWidth=1.6;
+  x.beginPath();
+  x.moveTo(rx,ry);
+  x.lineTo(rx+Math.cos(sa)*rr, ry+Math.sin(sa)*rr);
+  x.stroke();
+  const ba=sa*.7+1.1;
+  x.fillStyle=hs(AH,95,.9);
+  x.beginPath();
+  x.arc(rx+Math.cos(ba)*rr*.62, ry+Math.sin(ba)*rr*.62, 2.2, 0, TAU);
+  x.fill();
+
+  // left energy meter
+  for(let i=0;i<16;i++){
+    const v=0.12+0.88*Math.abs(XV.noise(i*0.55+t*1.5));
+    const w=v*54*(0.55+beat*0.6);
+    x.fillStyle=hs(BH+i*2,90,.34);
+    x.fillRect(48, 250+i*8, w, 3);
+  }
+
+  // reticle line
+  x.strokeStyle=hs(BH,80,.13); x.lineWidth=1;
+  x.beginPath();
+  x.moveTo(0,CY);        x.lineTo(CX-300,CY);
+  x.moveTo(CX+300,CY);   x.lineTo(W,CY);
+  x.stroke();
+
+  /* ---------- 13. post FX ---------- */
+  // travelling scan beam
+  const by=((t*150)%(H+240))-120;
+  const bg=x.createLinearGradient(0,by-70,0,by+70);
+  bg.addColorStop(0,'hsla(0,0%,0%,0)');
+  bg.addColorStop(.5, hs(BH,95,.07));
+  bg.addColorStop(1,'hsla(0,0%,0%,0)');
+  x.globalCompositeOperation='lighter';
+  x.fillStyle=bg; x.fillRect(0,by-70,W,140);
+  x.globalCompositeOperation='source-over';
+
+  // glitch slices on beat
+  if(beat>0.2){
+    const n=2+Math.floor(beat*3);
+    for(let i=0;i<n;i++){
+      const sy=Math.floor(hr(i+1,F)*H);
+      const sh=6+hr(i+9,F)*30;
+      const dx=(hr(i+5,F)*2-1)*26*beat;
+      x.drawImage(c, 0,sy,W,sh, dx,sy,W,sh);
+    }
+  }
+
+  // scanlines
+  x.fillStyle=slPat; x.fillRect(0,0,W,H);
+
+  XV.vignette(x,W,H);
+  XV.grain(x,W,H,t);
+
+  /* ---------- 14. caption ---------- */
+  if(cur>=0 && WD.length){
+    const a=Math.max(0,cur-2), b=Math.min(WD.length,cur+3);
+    let out='';
+    for(let i=a;i<b;i++){
+      out += (i===cur ? '<b>'+esc(WD[i].w)+'</b>' : esc(WD[i].w));
+      if(i<b-1) out+=' ';
+    }
+    cap.innerHTML = out;
+    cap.style.opacity = XV.fade(t,D);
+  } else {
+    cap.innerHTML = '';
+  }
+  dark.style.opacity = 1 - XV.fade(t,D);
+};
+
+})();
+</script></body></html>

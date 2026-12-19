@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Noto+Sans:wght@400;600;700;800&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #060913;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+}
+#stage {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #101c38 0%, #060913 70%);
+}
+canvas {
+    display: block;
+    width: 1280px;
+    height: 720px;
+}
+.caption-box {
+    position: absolute;
+    bottom: 50px;
+    left: 0;
+    width: 1280px;
+    text-align: center;
+    pointer-events: none;
+    z-index: 10;
+}
+.word {
+    display: inline-block;
+    font-size: 42px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 6px;
+    opacity: 0;
+    transform: translateY(20px) scale(0.9);
+    filter: drop-shadow(0 4px 12px rgba(0,242,255,0.4));
+}
+.word.highlight {
+    color: #00f2ff;
+}
+#fade-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000000;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 1;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="stage">
+    <canvas id="c" width="1280" height="720"></canvas>
+    <div class="caption-box" id="captions"></div>
+    <div id="fade-overlay"></div>
+</div>
+
+<script>
+window.__narration = "Bas ek line boliye, aur hamara AI aapke har khayal ko ek fully working, stunning app me badal dega pal bhar me!";
+window.__duration = 7.0;
+window.__words = [
+    {w: "Bas", s: 0.30, e: 0.55},
+    {w: "ek", s: 0.60, e: 0.80},
+    {w: "line", s: 0.85, e: 1.20},
+    {w: "boliye,", s: 1.25, e: 1.80},
+    {w: "aur", s: 2.00, e: 2.20},
+    {w: "hamara", s: 2.25, e: 2.65},
+    {w: "AI", s: 2.70, e: 3.05},
+    {w: "aapke", s: 3.10, e: 3.45},
+    {w: "har", s: 3.50, e: 3.75},
+    {w: "khayal", s: 3.80, e: 4.20},
+    {w: "ko", s: 4.25, e: 4.40},
+    {w: "fully", s: 4.60, e: 4.90},
+    {w: "working,", s: 4.95, e: 5.45},
+    {w: "stunning", s: 5.60, e: 6.05},
+    {w: "app", s: 6.10, e: 6.35},
+    {w: "pal", s: 6.40, e: 6.60},
+    {w: "bhar", s: 6.65, e: 6.85}
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const captionsEl = document.getElementById('captions');
+const fadeOverlay = document.getElementById('fade-overlay');
+
+// Setup words HTML
+captionsEl.innerHTML = window.__words.map((item, idx) => `<span class="word" id="w-${idx}">${item.w}</span>`).join('');
+const wordElements = window.__words.map((_, idx) => document.getElementById(`w-${idx}`));
+
+// GSAP Timeline setup
+const tl = gsap.timeline({ paused: true });
+
+// Visual Elements State Object for GSAP to animate
+const animState = {
+    phoneScale: 0,
+    phoneY: 150,
+    phoneRotate: -10,
+    codeProgress: 0,
+    uiProgress: 0,
+    orbPulse: 1,
+    scannerY: -200,
+    bgGlow: 0,
+    particlesExplode: 0
+};
+
+// Animation choreography matching narration
+tl.to(animState, { phoneScale: 1, phoneY: 0, phoneRotate: 0, duration: 1.2, ease: "back.out(1.4)" }, 0.2)
+  .to(animState, { bgGlow: 1, duration: 1.0, ease: "power2.out" }, 0.5)
+  .to(animState, { codeProgress: 1, duration: 1.8, ease: "power1.inOut" }, 1.2)
+  .to(animState, { scannerY: 250, duration: 1.2, ease: "power2.inOut" }, 2.5)
+  .to(animState, { uiProgress: 1, duration: 1.5, ease: "elastic.out(1, 0.5)" }, 3.5)
+  .to(animState, { particlesExplode: 1, duration: 1.2, ease: "power3.out" }, 4.5)
+  .to(animState, { orbPulse: 1.3, duration: 1.0, yoyo: true, repeat: 1, ease: "sine.inOut" }, 5.5);
+
+// Particles for ambient tech feel
+const particles = Array.from({length: 40}, (_, i) => ({
+    x: XV.rng(i * 10) * 1280,
+    y: XV.rng(i * 20) * 720,
+    size: XV.rng(i * 30) * 3 + 1,
+    speed: XV.rng(i * 40) * 0.5 + 0.2,
+    alpha: XV.rng(i * 50) * 0.5 + 0.2
+}));
+
+function renderScene(t) {
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Background Grid & Glow
+    ctx.save();
+    let grad = ctx.createRadialGradient(640, 360, 50, 640, 360, 700);
+    grad.addColorStop(0, `rgba(0, 242, 255, ${0.1 + animState.bgGlow * 0.15})`);
+    grad.addColorStop(1, '#060913');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(0, 242, 255, 0.05)';
+    ctx.lineWidth = 1;
+    let gridSize = 40;
+    let offset = (t * 20) % gridSize;
+    for (let x = 0; x < 1280; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 720);
+        ctx.stroke();
+    }
+    for (let y = offset; y < 720; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(1280, y);
+        ctx.stroke();
+    }
+
+    // Ambient floating particles
+    particles.forEach((p, i) => {
+        let py = (p.y - t * p.0 * 50 + 720) % 720;
+        ctx.fillStyle = `rgba(0, 242, 255, ${p.alpha})`;
+        ctx.fillRect(p.x, py, p.size, p.size);
+    });
+    ctx.restore();
+
+    // Smartphone Frame
+    ctx.save();
+    ctx.translate(640, 360 + animState.phoneY);
+    ctx.rotate(animState.phoneRotate * Math.PI / 180);
+    ctx.scale(animState.phoneScale, animState.phoneScale);
+
+    // Phone Shadow
+    ctx.shadowColor = 'rgba(0, 242, 255, 0.3)';
+    ctx.shadowBlur = 50;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 20;
+
+    // Phone Outer Body
+    let pw = 360, ph = 620, radius = 36;
+    ctx.beginPath();
+    ctx.roundRect(-pw/2, -ph/2, pw, ph, radius);
+    ctx.fillStyle = '#121826';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#00f2ff';
+    ctx.stroke();
+    ctx.shadowBlur = 0; // reset shadow for inner elements
+
+    // Phone Screen Clip
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-pw/2 + 12, -ph/2 + 12, pw - 24, ph - 24, radius - 8);
+    ctx.clip();
+
+    // Screen Background
+    ctx.fillStyle = '#090d19';
+    ctx.fillRect(-pw/2, -ph/2, pw, ph);
+
+    // AI Code Typing Animation inside phone
+    let lines = [
+        { text: "import ai.core.*;", color: "#ff007f" },
+        { text: "const app = new NeuralApp();", color: "#00f2ff" },
+        { text: "app.intent('stunning_ui');", color: "#e2e8f0" },
+        { text: "app.render3D({depth: true});", color: "#e2e8f0" },
+        { text: "ai.optimizePerformance();", color: "#00f2ff" },
+        { text: "return app.deploy();", color: "#39ff14" }
+    ];
+
+    let totalChars = lines.reduce((acc, l) => acc + l.text.length, 0);
+    let visibleChars = Math.floor(animState.codeProgress * totalChars);
+    let currentCharCount = 0;
+
+    ctx.font = '14px monospace';
+    let codeY = -ph/2 + 50;
+    let codeX = -pw/2 + 25;
+
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+        if (visibleChars > currentCharCount) {
+            let lenToDraw = Math.min(line.text.length, visibleChars - currentCharCount);
+            let subText = line.text.substring(0, lenToDraw);
+            ctx.fillStyle = line.color;
+            ctx.fillText(subText, codeX, codeY);
+        }
+        currentCharCount += line.text.length;
+        codeY += 28;
+    }
+
+    // Scanner beam
+    if (animState.codeProgress > 0.2 && animState.uiProgress < 1) {
+        let scanY = animState.scannerY;
+        let sGrad = ctx.createLinearGradient(0, scanY - 15, 0, scanY + 15);
+        sGrad.addColorStop(0, 'rgba(0, 242, 255, 0)');
+        sGrad.addColorStop(0.5, 'rgba(0, 242, 255, 0.4)');
+        sGrad.addColorStop(1, 'rgba(0, 242, 255, 0)');
+        ctx.fillStyle = sGrad;
+        ctx.fillRect(-pw/2, scanY - 15, pw, 30);
+    }
+
+    // UI Elements Fly-in / Transform after code execution
+    if (animState.uiProgress > 0) {
+        ctx.save();
+        let uProg = animState.uiProgress;
+        
+        // App header dashboard
+        ctx.globalAlpha = uProg;
+        ctx.fillStyle = '#1a233a';
+        ctx.beginPath();
+        ctx.roundRect(-pw/2 + 20, 30, pw - 40, 80, 16);
+        ctx.fill();
+
+        ctx.fillStyle = '#00f2ff';
+        ctx.font = 'bold 16px Noto Sans';
+        ctx.fillText('⚡ AI Game Engine Active', -pw/2 + 35, 60);
+        ctx.fillStyle = '#8a99ad';
+        ctx.font = '12px Noto Sans';
+        ctx.fillText('FPS: 120 | Latency: 0.2ms', -pw/2 + 35, 85);
+
+        // Floating 3D Game / UI cards inside phone
+        let cardY = 130 + (1 - uProg) * 50;
+        ctx.translate(0, cardY);
+
+        // Glowing 3D Cube / Object representation
+        ctx.save();
+        ctx.translate(0, 80);
+        ctx.scale(animState.orbPulse, animState.orbPulse);
+        ctx.rotate(t * 1.5);
+        
+        ctx.strokeStyle = '#ff007f';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-40, -40, 80, 80);
+        
+        ctx.strokeStyle = '#00f2ff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-25, -25, 50, 50);
+
+        ctx.fillStyle = 'rgba(0, 242, 255, 0.2)';
+        ctx.fillRect(-25, -25, 50, 50);
+        ctx.restore();
+
+        // Extra interactive buttons populating
+        ctx.fillStyle = '#00f2ff';
+        ctx.beginPath();
+        ctx.roundRect(-pw/2 + 30, 180, pw - 60, 45, 12);
+        ctx.fill();
+        ctx.fillStyle = '#060913';
+        ctx.font = 'bold 15px Noto Sans';
+        ctx.fillText('Launch Stunning App', -pw/2 + 90, 208);
+
+        ctx.restore();
+    }
+
+    // Explosive particles emanating from phone on final reveal
+    if (animState.particlesExplode > 0) {
+        ctx.save();
+        let pExpl = animState.particlesExplode;
+        for (let j = 0; j < 12; j++) {
+            let angle = (j / 12) * Math.PI * 2;
+            let dist = pExpl * 150 + Math.sin(j + t * 5) * 20;
+            let px = Math.cos(angle) * dist;
+            let py = Math.sin(angle) * dist;
+            ctx.fillStyle = j % 2 === 0 ? '#00f2ff' : '#ff007f';
+            ctx.beginPath();
+            ctx.arc(px, py, 4 * (1 - pExpl * 0.5), 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    ctx.restore(); // restore phone clip
+    ctx.restore(); // restore phone transform
+}
+
+window.__seek = function(t) {
+    // Update GSAP animation timeline position
+    tl.time(t);
+
+    // Render Canvas visuals
+    renderScene(t);
+
+    // Handle Word Highlights & Captions sync with audio
+    window.__words.forEach((wordObj, idx) => {
+        let el = wordElements[idx];
+        if (t >= wordObj.s && t <= wordObj.e + 0.1) {
+            el.style.opacity = 1;
+            el.style.transform = 'translateY(0) scale(1)';
+            el.classList.add('highlight');
+        } else if (t > wordObj.e + 0.1) {
+            el.style.opacity = 0.7;
+            el.style.transform = 'translateY(0) scale(1)';
+            el.classList.remove('highlight');
+        } else {
+            el.style.opacity = 0;
+            el.style.transform = 'translateY(20px) scale(0.9)';
+            el.classList.remove('highlight');
+        }
+    });
+
+    // Fade in / out via XV.fade
+    let fadeVal = 1 - XV.fade(t, window.__duration);
+    fadeOverlay.style.opacity = fadeVal;
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&family=Noto+Sans:wght@400;700;900&display=swap');
+body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background-color: #050814;
+    font-family: 'Noto Sans Devanagari', 'Noto Sans', sans-serif;
+    user-select: none;
+}
+#canvas {
+    width: 1280px;
+    height: 720px;
+    display: block;
+}
+#overlay {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+.caption {
+    position: absolute;
+    bottom: 50px;
+    width: 100%;
+    text-align: center;
+    font-size: 42px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 4px 20px rgba(0,255,200,0.6), 0 0 40px rgba(0,100,255,0.8);
+    opacity: 0;
+    transform: translateY(20px);
+}
+#fade-layer {
+    position: absolute;
+    top: 0; left: 0; width: 1280px; height: 720px;
+    background: #000000;
+    pointer-events: none;
+    opacity: 1;
+}
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<canvas id="canvas" width="1280" height="720"></canvas>
+<div id="overlay">
+    <div id="caption" class="caption"></div>
+</div>
+<div id="fade-layer"></div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+window.__narration = "Toh der kis baat ki? Aaj hi Extiro AI ke sath apni coding journey shuru karo aur sapno ko sach karo!";
+window.__duration = 6.0;
+window.__words = [
+    { w: "Toh", s: 0.3, e: 0.5 },
+    { w: "der", s: 0.5, e: 0.8 },
+    { w: "kis", s: 0.8, e: 1.0 },
+    { w: "baat", s: 1.0, e: 1.3 },
+    { w: "ki?", s: 1.3, e: 1.5 },
+    { w: "Aaj", s: 1.8, e: 2.0 },
+    { w: "hi", s: 2.0, e: 2.2 },
+    { w: "Extiro", s: 2.2, e: 2.7 },
+    { w: "AI", s: 2.7, e: 3.0 },
+    { w: "ke", s: 3.0, e: 3.2 },
+    { w: "sath", s: 3.2, e: 3.5 },
+    { w: "apni", s: 3.5, e: 3.8 },
+    { w: "coding", s: 3.8, e: 4.2 },
+    { w: "journey", s: 4.2, e: 4.6 },
+    { w: "shuru", s: 4.6, e: 4.9 },
+    { w: "karo", s: 4.9, e: 5.2 },
+    { w: "aur", s: 5.2, e: 5.4 },
+    { w: "sapno", s: 5.4, e: 5.7 },
+    { w: "ko", s: 5.7, e: 5.8 },
+    { w: "sach", s: 5.8, e: 6.0 },
+    { w: "karo!", s: 6.0, e: 6.3 }
+];
+
+// Particle system setup
+const particles = [];
+for(let i=0; i<80; i++) {
+    particles.push({
+        x: XV.rng(i*10) * 1280,
+        y: XV.rng(i*20) * 720,
+        vx: (XV.rng(i*30) - 0.5) * 1.5,
+        vy: (XV.rng(i*40) - 0.5) * 1.5,
+        r: XV.rng(i*50) * 3 + 1,
+        alpha: XV.rng(i*60) * 0.7 + 0.3
+    });
+}
+
+// Fireworks setup
+const fireworkParticles = [];
+for(let i=0; i<60; i++) {
+    let angle = XV.rng(i*77) * Math.PI * 2;
+    let speed = XV.rng(i*88) * 6 + 2;
+    fireworkParticles.push({
+        angle: angle,
+        speed: speed,
+        x: 640,
+        y: 220,
+        color: i % 2 === 0 ? '#00ffff' : '#ff00aa',
+        life: XV.rng(i*99)
+    });
+}
+
+// GSAP Timeline
+const state = {
+    robotX: -300,
+    devX: 1580,
+    handshakeProgress: 0,
+    textScale: 0,
+    textAlpha: 0,
+    glowAlpha: 0,
+    fireworkProgress: 0,
+    codeLinesAlpha: 0
+};
+
+const tl = gsap.timeline({paused: true});
+
+tl.to(state, { robotX: 480, duration: 1.5, ease: "back.out(1.2)" }, 0.2)
+  .to(state, { devX: 800, duration: 1.5, ease: "back.out(1.2)" }, 0.2)
+  .to(state, { handshakeProgress: 1, duration: 0.5, ease: "power2.out" }, 1.7)
+  .to(state, { fireworkProgress: 1, duration: 3.5, ease: "power1.out" }, 2.0)
+  .to(state, { textScale: 1, textAlpha: 1, duration: 0.8, ease: "elastic.out(1, 0.5)" }, 2.1)
+  .to(state, { glowAlpha: 1, duration: 1.0 }, 2.0)
+  .to(state, { codeLinesAlpha: 1, duration: 1.0 }, 1.0);
+
+window.__seek = function(t) {
+    tl.time(t);
+    ctx.clearRect(0, 0, 1280, 720);
+
+    // Background Gradient
+    let bgGrad = ctx.createLinearGradient(0, 0, 0, 720);
+    bgGrad.addColorStop(0, '#050b1a');
+    bgGrad.addColorStop(1, '#020308');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1280, 720);
+
+    // Ambient floating particles
+    ctx.save();
+    for(let i=0; i<particles.length; i++) {
+        let p = particles[i];
+        let px = (p.x + p.vx * t * 20) % 1280;
+        let py = (p.y + p.vy * t * 20) % 720;
+        if(px < 0) px += 1280;
+        if(py < 0) py += 720;
+        ctx.fillStyle = `rgba(0, 220, 255, ${p.alpha * 0.4})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI*2);
+        ctx.fill();
+    }
+    ctx.restore();
+
+    // Background Code lines flowing
+    ctx.save();
+    ctx.globalAlpha = state.codeLinesAlpha * 0.15;
+    ctx.fillStyle = '#00ffcc';
+    ctx.font = '14px monospace';
+    let codeSnippet = [
+        "function startJourney() {",
+        "  const ai = new ExtiroAI();",
+        "  ai.transformDreamsToReality();",
+        "  return success;",
+        "}",
+        "class Developer extends Human {",
+        "  constructor() { this.skills = ['JS', 'AI', 'Python']; }",
+        "}"
+    ];
+    for(let i=0; i<codeSnippet.length; i++) {
+        ctx.fillText(codeSnippet[i], 100 + (i%2)*600, 100 + i*40 + (t*10)%20);
+    }
+    ctx.restore();
+
+    // EXTIRO AI Title & Fireworks in Background (Behind characters)
+    ctx.save();
+    if(state.fireworkProgress > 0) {
+        let ft = (t - 2.0);
+        if(ft > 0) {
+            // Draw Fireworks
+            for(let i=0; i<fireworkParticles.length; i++) {
+                let fp = fireworkParticles[i];
+                let ftime = (ft + fp.life) % 2.5;
+                let fx = 640 + Math.cos(fp.angle) * fp.speed * ftime * 50;
+                let fy = 250 + Math.sin(fp.angle) * fp.speed * ftime * 50 + 20 * ftime * ftime; // gravity
+                let falpha = Math.max(0, 1 - ftime / 2.5);
+                ctx.fillStyle = fp.color;
+                ctx.globalAlpha = falpha * 0.8;
+                ctx.beginPath();
+                ctx.arc(fx, fy, 3, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+
+        // Glow behind text
+        let grad = ctx.createRadialGradient(640, 220, 10, 640, 220, 400);
+        grad.addColorStop(0, `rgba(0, 240, 255, ${state.glowAlpha * 0.4})`);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // Big EXTIRO AI text
+        ctx.save();
+        ctx.translate(640, 220);
+        ctx.scale(state.textScale, state.textScale);
+        ctx.globalAlpha = state.textAlpha;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        
+        ctx.font = '900 85px "Noto Sans", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#00ffff';
+        ctx.shadowBlur = 30;
+        ctx.fillText('EXTIRO AI', 0, 0);
+        
+        ctx.restore();
+    }
+    ctx.restore();
+
+    // Draw Robot (Left Character)
+    ctx.save();
+    let rx = state.robotX;
+    let ry = 420 + Math.sin(t * 4) * 5; // floating bounce
+    ctx.translate(rx, ry);
+
+    // Robot Body
+    ctx.fillStyle = '#00d2ff';
+    ctx.beginPath();
+    ctx.roundRect(-60, -80, 120, 140, 20);
+    ctx.fill();
+
+    // Robot Screen/Face
+    ctx.fillStyle = '#050b1a';
+    ctx.beginPath();
+    ctx.roundRect(-45, -65, 90, 70, 10);
+    ctx.fill();
+
+    // Robot Eyes (Cyan glow)
+    ctx.fillStyle = '#00ffff';
+    ctx.shadowColor = '#00ffff';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(-20, -35, 8, 0, Math.PI*2);
+    ctx.arc(20, -35, 8, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Robot Antenna
+    ctx.strokeStyle = '#00d2ff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -80);
+    ctx.lineTo(0, -110);
+    ctx.stroke();
+    ctx.fillStyle = '#ff00aa';
+    ctx.beginPath();
+    ctx.arc(0, -115, 8, 0, Math.PI*2);
+    ctx.fill();
+
+    // Robot Arm & Handshake
+    ctx.strokeStyle = '#00d2ff';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if(state.handshakeProgress > 0) {
+        ctx.moveTo(40, -20);
+        ctx.lineTo(120 + state.handshakeProgress*40, -10);
+    } else {
+        ctx.moveTo(40, -20);
+        ctx.lineTo(80, 20);
+    }
+    ctx.stroke();
+
+    // Robot Wheels / Legs
+    ctx.fillStyle = '#102040';
+    ctx.beginPath();
+    ctx.roundRect(-50, 60, 100, 30, 10);
+    ctx.fill();
+
+    ctx.restore();
+
+
+    // Draw Developer (Right Character)
+    ctx.save();
+    let dx = state.devX;
+    let dy = 420 + Math.cos(t * 4) * 5;
+    ctx.translate(dx, dy);
+
+    // Hoodie / Body
+    ctx.fillStyle = '#7928ca';
+    ctx.beginPath();
+    ctx.roundRect(-60, -80, 120, 150, [30, 30, 10, 10]);
+    ctx.fill();
+
+    // Head / Face
+    ctx.fillStyle = '#fcd34d';
+    ctx.beginPath();
+    ctx.arc(0, -110, 45, 0, Math.PI*2);
+    ctx.fill();
+
+    // Hair
+    ctx.fillStyle = '#1e1b4b';
+    ctx.beginPath();
+    ctx.arc(0, -125, 45, Math.PI, Math.PI*2);
+    ctx.fill();
+
+    // Glasses
+    ctx.strokeStyle = '#00ffff';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-25, -120, 22, 16);
+    ctx.strokeRect(3, -120, 22, 16);
+    ctx.beginPath();
+    ctx.moveTo(-3, -112);
+    ctx.lineTo(3, -112);
+    ctx.stroke();
+
+    // Developer Arm & Handshake
+    ctx.strokeStyle = '#7928ca';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if(state.handshakeProgress > 0) {
+        ctx.moveTo(-40, -20);
+        ctx.lineTo(-120 - state.handshakeProgress*40, -10);
+    } else {
+        ctx.moveTo(-40, -20);
+        ctx.lineTo(-80, 20);
+    }
+    ctx.stroke();
+
+    // Handshake glowing effect in middle
+    if(state.handshakeProgress > 0) {
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#00ffff';
+        ctx.shadowBlur = 20;
+        ctx.beginPath();
+        ctx.arc(640 - dx, -10, 12 * state.handshakeProgress, 0, Math.PI*2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Ground platform line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 255, 200, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(100, 520);
+    ctx.lineTo(1180, 520);
+    ctx.stroke();
+
+    // Platform glow gradient
+    let pGrad = ctx.createLinearGradient(640, 520, 640, 560);
+    pGrad.addColorStop(0, 'rgba(0, 255, 200, 0.2)');
+    pGrad.addColorStop(1, 'rgba(0, 255, 200, 0)');
+    ctx.fillStyle = pGrad;
+    ctx.fillRect(100, 520, 1080, 40);
+    ctx.restore();
+
+    // Dynamic Captions aligned with word times
+    let currentWord = XV.current(t);
+    const captionEl = document.getElementById('caption');
+    if (currentWord) {
+        captionEl.innerText = currentWord.w;
+        captionEl.style.opacity = '1';
+        captionEl.style.transform = 'translateY(0px)';
+    } else {
+        captionEl.style.opacity = '0';
+        captionEl.style.transform = 'translateY(20px)';
+    }
+
+    // Fade overlay
+    const fadeVal = 1 - XV.fade(t, window.__duration);
+    document.getElementById('fade-layer').style.opacity = fadeVal;
+};
+</script>
+</body>
+</html>
