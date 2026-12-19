@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700;900&display=swap');
+  body {
+    margin: 0;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    background: #090d16;
+    font-family: 'Noto Sans Devanagari', sans-serif;
+  }
+  #scene {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  .caption {
+    position: absolute;
+    bottom: 45px;
+    width: 1280px;
+    text-align: center;
+    font-size: 38px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+    pointer-events: none;
+    z-index: 20;
+  }
+  .caption span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  #fade-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    background: #000000;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 1;
+  }
+</style>
+<script src="/xv.js"></script>
+<script src="/node_modules/gsap/dist/gsap.min.js"></script>
+</head>
+<body>
+<div id="scene">
+  <canvas id="canvas" width="1280" height="720"></canvas>
+  <div class="caption" id="caption"></div>
+  <div id="fade-overlay"></div>
+</div>
+
+<script>
+window.__narration = "Bas apna vichar batao, chahe game ho ya tool, hamara AI pal bhar me usko ek shandar live app me badal deta hai!";
+window.__duration = 7.5;
+window.__words = [
+  {w: "Bas", s: 0.3, e: 0.6},
+  {w: "apna", s: 0.6, e: 0.9},
+  {w: "vichar", s: 0.9, e: 1.4},
+  {w: "batao,", s: 1.4, e: 1.9},
+  {w: "chahe", s: 2.1, e: 2.4},
+  {w: "game", s: 2.4, e: 2.8},
+  {w: "ho", s: 2.8, e: 3.0},
+  {w: "ya", s: 3.0, e: 3.2},
+  {w: "tool,", s: 3.2, e: 3.7},
+  {w: "hamara", s: 3.8, e: 4.2},
+  {w: "AI", s: 4.2, e: 4.5},
+  {w: "pal", s: 4.5, e: 4.7},
+  {w: "bhar", s: 4.7, e: 4.9},
+  {w: "me", s: 4.9, e: 5.1},
+  {w: "usko", s: 5.1, e: 5.4},
+  {w: "ek", s: 5.4, e: 5.5},
+  {w: "shandar", s: 5.5, e: 6.0},
+  {w: "live", s: 6.0, e: 6.3},
+  {w: "app", s: 6.3, e: 6.6},
+  {w: "me", s: 6.6, e: 6.8},
+  {w: "badal", s: 6.8, e: 7.1},
+  {w: "deta", s: 7.1, e: 7.3},
+  {w: "hai!", s: 7.3, e: 7.5}
+];
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const fadeOverlay = document.getElementById('fade-overlay');
+const captionEl = document.getElementById('caption');
+
+// Setup words html
+captionEl.innerHTML = window.__words.map(word => `<span>${word.w}</span>`).join(' ');
+const wordSpans = captionEl.querySelectorAll('span');
+
+// Animation state object for GSAP
+const animState = {
+  robotX: -200,
+  robotY: 420,
+  armAngle: -0.5,
+  tabletScale: 0,
+  tabletAlpha: 0,
+  codeProgress: 0,
+  gameActive: 0,
+  rocketY: 350,
+  rocketX: 850,
+  particles: [],
+  codeLines: [
+    "function initApp() {",
+    "  let canvas = createWorld();",
+    "  let rocket = spawnRocket();",
+    "  rocket.enablePhysics();",
+    "  startEngineLoop();",
+    "}"
+  ]
+};
+
+// Seeded RNG for background stars
+function getRand(seed) {
+  let x = Math.sin(seed++) * 10000;
+  return x - Math.floor(x);
+}
+
+const stars = [];
+for(let i=0; i<60; i++) {
+  stars.push({
+    x: getRand(i*1) * 1280,
+    y: getRand(i*2) * 720,
+    radius: getRand(i*3) * 2 + 1,
+    alpha: getRand(i*4) * 0.7 + 0.3
+  });
+}
+
+// GSAP Timeline
+const tl = gsap.timeline({ paused: true });
+
+// 0.0 - 1.5s: Robot enters, speaks idea prompt
+tl.to(animState, { robotX: 320, duration: 1.2, ease: "power2.out" }, 0.2);
+tl.to(animState, { armAngle: 0.5, duration: 0.5, yoyo: true, repeat: 3 }, 0.5);
+
+// 1.5 - 3.5s: Tablet/Screen appears
+tl.to(animState, { tabletScale: 1, tabletAlpha: 1, duration: 0.8, ease: "back.out(1.7)" }, 1.5);
+
+// 3.5 - 5.5s: Code typing effect inside tablet
+tl.to(animState, { codeProgress: 6, duration: 2.0, ease: "linear" }, 3.5);
+
+// 5.5 - 7.5s: Rocket game runs live
+tl.to(animState, { gameActive: 1, duration: 0.5 }, 5.5);
+tl.to(animState, { rocketY: 280, duration: 1.0, yoyo: true, repeat: -1, ease: "sine.inOut" }, 6.0);
+tl.to(animState, { rocketX: 950, duration: 1.5, yoyo: true, repeat: -1, ease: "sine.inOut" }, 6.0);
+
+window.__seek = function(t) {
+  // 1. Update GSAP timeline
+  tl.time(t);
+
+  // 2. Clear canvas with dark gradient background
+  ctx.clearRect(0, 0, 1280, 720);
+  
+  let bgGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+  bgGrad.addColorStop(0, '#0b1329');
+  bgGrad.addColorStop(1, '#05070d');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, 1280, 720);
+
+  // Draw background stars
+  ctx.fillStyle = '#ffffff';
+  for(let i=0; i<stars.length; i++) {
+    let s = stars[i];
+    ctx.globalAlpha = s.alpha * 0.5;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.radius, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1.0;
+
+  // Draw Grid Lines in background
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.05)';
+  ctx.lineWidth = 1;
+  for(let x=0; x<1280; x+=40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 720); ctx.stroke();
+  }
+  for(let y=0; y<720; y+=40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1280, y); ctx.stroke();
+  }
+
+  // --- DRAW ROBOT ---
+  ctx.save();
+  ctx.translate(animState.robotX, animState.robotY);
+  
+  // Robot Body
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-60, -90, 120, 150, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  // Robot Screen/Face
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(-45, -70, 90, 60, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Robot Eyes (Animated glow)
+  ctx.fillStyle = '#38bdf8';
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.arc(-20, -40, 8, 0, Math.PI*2);
+  ctx.arc(20, -40, 8, 0, Math.PI*2);
+  ctx.fill();
+  ctx.shadowBlur = 0; // reset
+
+  // Robot Antenna
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, -90);
+  ctx.lineTo(0, -120);
+  ctx.stroke();
+  ctx.fillStyle = '#f43f5e';
+  ctx.beginPath();
+  ctx.arc(0, -125, 8, 0, Math.PI*2);
+  ctx.fill();
+
+  // Robot Arms
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-60, -30);
+  ctx.lineTo(-90, animState.armAngle * 30);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(60, -30);
+  ctx.lineTo(90, -10);
+  ctx.stroke();
+
+  // Robot Wheels/Base
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.roundRect(-50, 60, 100, 20, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+
+  // --- DRAW TABLET / LIVE APP WINDOW ---
+  if (animState.tabletScale > 0) {
+    ctx.save();
+    let tx = 750, ty = 360;
+    ctx.translate(tx, ty);
+    ctx.scale(animState.tabletScale, animState.tabletScale);
+    ctx.globalAlpha = animState.tabletAlpha;
+
+    // Tablet Outer Frame
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 4;
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.4)';
+    ctx.shadowBlur = 30;
+    ctx.beginPath();
+    ctx.roundRect(-280, -220, 560, 440, 24);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0; // reset
+
+    // Tablet Inner Screen
+    ctx.fillStyle = '#050b14';
+    ctx.beginPath();
+    ctx.roundRect(-260, -190, 520, 400, 12);
+    ctx.fill();
+
+    // App Header Bar
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.roundRect(-260, -190, 520, 40, {tl: 12, tr: 12, bl: 0, br: 0});
+    ctx.fill();
+
+    // App Window Controls (Dots)
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(-230, -170, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.arc(-210, -170, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath(); ctx.arc(-190, -170, 6, 0, Math.PI*2); ctx.fill();
+
+    // App Title
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡ AI Live App Studio - RocketGame.app', 0, -165);
+
+    // --- CODE VIEW OR GAME VIEW ---
+    if (animState.gameActive < 0.5) {
+      // Showing Code Generation
+      ctx.textAlign = 'left';
+      ctx.font = '16px monospace';
+      let linesToShow = Math.floor(animState.codeProgress);
+      for (let i = 0; i < linesToShow && i < animState.codeLines.length; i++) {
+        let color = '#38bdf8';
+        if(i === 0) color = '#f43f5e';
+        if(i === 3) color = '#10b981';
+        ctx.fillStyle = color;
+        ctx.fillText(animState.codeLines[i], -240, -120 + (i * 30));
+      }
+
+      // Blinking cursor
+      if (Math.floor(t * 4) % 2 === 0 && linesToShow < 6) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-240 + (linesToShow === 0 ? 0 : 150), -138 + (Math.min(linesToShow, 5) * 30), 10, 18);
+      }
+
+      // "Generating..." badge
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.roundRect(-100, 130, 200, 36, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 14px Noto Sans Devanagari, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('✨ AI Code कर रहा है...', 0, 153);
+
+    } else {
+      // --- LIVE GAME VIEW ---
+      ctx.save();
+      // Clip inside screen
+      ctx.beginPath();
+      ctx.rect(-260, -150, 520, 340);
+      ctx.clip();
+
+      // Game Sky & Stars
+      ctx.fillStyle = '#050711';
+      ctx.fillRect(-260, -150, 520, 340);
+
+      // Moving Stars in Game
+      for(let i=0; i<20; i++) {
+        let sx = ((i * 73 + t * 100) % 520) - 260;
+        let sy = ((i * 41) % 340) - 150;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      // Game Obstacles (Asteroids)
+      ctx.fillStyle = '#64748b';
+      let astX1 = 100 - ((t * 150) % 600);
+      ctx.beginPath(); ctx.arc(astX1, -50, 25, 0, Math.PI*2); ctx.fill();
+      
+      let astX2 = 300 - ((t * 180) % 700);
+      ctx.beginPath(); ctx.arc(astX2, 80, 18, 0, Math.PI*2); ctx.fill();
+
+      // Live Rocket Drawing
+      let rx = animState.rocketX - tx;
+      let ry = animState.rocketY - ty;
+
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(Math.PI / 2); // point right
+
+      // Rocket flame
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(-10, 15);
+      ctx.lineTo(0, 35 + Math.sin(t*30)*5);
+      ctx.lineTo(10, 15);
+      ctx.fill();
+
+      // Rocket body
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -25);
+      ctx.lineTo(12, 10);
+      ctx.lineTo(-12, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Rocket window
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, -2, 4, 0, Math.PI*2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Game HUD / Score
+      ctx.fillStyle = '#10b981';
+      ctx.font = 'bold 16px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('SCORE: 9999', -240, -120);
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillText('❤️ LIVE APP RUNNING', 60, -120);
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // --- CAPTION WORDS HIGHLIGHT SYNC ---
+  window.__words.forEach((wordObj, idx) => {
+    const span = wordSpans[idx];
+    if (t >= wordObj.s && t <= wordObj.e + 0.2) {
+      span.style.opacity = 1;
+      span.style.transform = 'translateY(0)';
+      span.style.color = '#38bdf8';
+      span.style.textShadow = '0 0 12px rgba(56, 189, 248, 0.8)';
+    } else if (t > wordObj.e + 0.2) {
+      span.style.opacity = 0.8;
+      span.style.transform = 'translateY(0)';
+      span.style.color = '#ffffff';
+      span.style.textShadow = 'none';
+    } else {
+      span.style.opacity = 0;
+      span.style.transform = 'translateY(20px)';
+    }
+  });
+
+  // --- FADE IN / FADE OUT OVERLAY ---
+  let fadeAlpha = 1 - XV.fade(t, window.__duration);
+  fadeOverlay.style.opacity = fadeAlpha;
+};
+</script>
+</body>
+</html>
