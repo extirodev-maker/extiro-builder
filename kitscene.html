@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1280px;height:720px;overflow:hidden;background:#04030c}
+canvas{position:absolute;left:0;top:0}
+#cap{position:absolute;left:80px;right:80px;bottom:46px;text-align:center;font:700 40px/1.25 'Noto Sans','Noto Sans Devanagari',sans-serif;color:#fff;text-shadow:0 4px 22px rgba(0,0,0,.8)}
+#cap b{color:#7df9ff;text-shadow:0 0 24px #00e5ff}
+#dark{position:absolute;inset:0;background:#000;pointer-events:none}
+</style><script src="xv.js"></script><script src="kit.js"></script></head><body><canvas id="c" width="1280" height="720"></canvas><div id="cap"></div><div id="dark"></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),cap=document.getElementById('cap'),dark=document.getElementById('dark');
+const kit=(window.__kit&&window.__kit.actors&&window.__kit.actors.length)?window.__kit:Kit.auto(window.__narration);
+const esc=s=>String(s).replace(/[<>&]/g,'');
+window.__seek=function(t){
+  const D=window.__duration||5,W=window.__words||[],cur=XV.current(t);
+  x.globalAlpha=1;x.shadowBlur=0;x.globalCompositeOperation='source-over';
+  Kit.draw(x,kit,t);
+  if(kit.caption!==false&&cur>=0){const a=Math.max(0,cur-2),b=Math.min(W.length,cur+3);cap.innerHTML=W.slice(a,b).map((w,i)=>a+i===cur?'<b>'+esc(w.w)+'</b>':esc(w.w)).join(' ');cap.style.opacity=XV.fade(t,D)}else cap.innerHTML='';
+  dark.style.opacity=1-XV.fade(t,D);
+};
+</script></body></html>
